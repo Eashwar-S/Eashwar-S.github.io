@@ -102,8 +102,8 @@ a.pub-title:hover { color: var(--accent-dark); }
 .pub .linkrow { font-size: 14px; }
 
 /* Project cards */
-.cards { display: flex; flex-wrap: wrap; gap: 16px; }
-.card { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 20px; border: 1px solid var(--line); border-radius: 12px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+.card { min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 20px; border: 1px solid var(--line); border-radius: 12px; }
 .card .tag { font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 .card h3 { font-size: 19px; line-height: 1.3; font-weight: 600; }
 .card p { font-size: 15px; color: var(--soft); }
