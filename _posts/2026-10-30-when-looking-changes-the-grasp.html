@@ -1,0 +1,56 @@
+---
+title: "When Looking Changes the Grasp: Recovery Interventions in Frozen VLA Manipulation"
+date: 2026-10-30 16:22:41 -0400
+minutes_to_read: 2
+description: "A simulated SmolVLA study of how recovery interventions change grasp state, separating pause/reset, gripper opening, and arm clearance."
+image: /assets/img/posts/when-looking-changes-the-grasp/video-01-poster.png
+---
+<p>Robot learning research · 2026</p>
+
+<p>Recovery Interventions in Frozen VLA Manipulation</p>
+
+<p><a href="https://vla-grasp-intervention.netlify.app/">Companion project website</a></p>
+
+<p><a href="/assets/files/when-looking-changes-the-grasp-manuscript.pdf">Read research manuscript (PDF)</a></p>
+
+<p><a href="/assets/video/posts/when-looking-changes-the-grasp/video-01.mp4">Open comparison video</a></p>
+
+<h2 id="viewer-project-node-61">Motivation</h2>
+
+<p>A recovery supervisor must decide whether a robot has actually grasped an object before stepping in. The gripper can hide the object from the overhead camera, making that decision difficult. Moving the arm can reveal the scene, but opening the gripper while withdrawing can destroy the grasp the supervisor is trying to inspect. This project studies that physical observer effect.</p>
+
+<h2 id="viewer-project-node-65">Experimental approach</h2>
+
+<p>A task-trained, frozen SmolVLA vision-language-action policy controls an SO-101 arm in MuJoCo. Six deterministic pickup and placement scenarios branch into five conditions, giving 30 continuations: nominal execution, pause/reset only, opening in place, clearance with the gripper commanded closed, and opening plus clearance. The interrupted conditions use a common 25-step intervention protocol to separate the effects of the physical actions from the pause and reset.</p>
+
+<h2 id="viewer-project-node-69">Matched intervention comparison</h2>
+
+<figure>
+<video controls preload="metadata" poster="/assets/img/posts/when-looking-changes-the-grasp/video-01-poster.png" width="1920" height="1080" aria-label="Matched intervention comparison: clearance only versus opening plus clearance" src="/assets/video/posts/when-looking-changes-the-grasp/video-01.mp4"></video>
+</figure>
+
+<p>One matched simulated continuation compares clearance with the gripper commanded closed against opening plus the same clearance motion. The aggregate results below cover all six scenarios.</p>
+
+<h2 id="viewer-project-node-74">Full-task completion across six reused scenarios</h2>
+
+<p>Nominal execution: 5 / 6 completed tasks.</p>
+
+<p>Pause/reset only: 4 / 6 completed tasks.</p>
+
+<p>Opening only: 5 / 6 completed tasks.</p>
+
+<p>Clearance only, gripper commanded closed: 5 / 6 completed tasks.</p>
+
+<p>Opening plus clearance: 0 / 6 completed tasks.</p>
+
+<p><strong>The composition of the sensing action matters.</strong> Opening plus withdrawal releases the cube and moves the arm away. A clearer view can come at the cost of the manipulation state needed to finish the task.</p>
+
+<p>Equal 5/6 totals for nominal execution, opening alone, and clearance alone mask different scenario outcomes. The result does not establish that either individual action is harmless in every scene.</p>
+
+<h2 id="viewer-project-node-91">Passive monitoring and next steps</h2>
+
+<p>An exploratory offline audit of 14 nominal trajectories found that a combined wrist-camera and gripper-aperture rule flagged 2 of 6 historical failures and none of 8 historical successes. Those measurements came after closure and do not establish a timely online failure detector. Future recovery systems need to evaluate detection accuracy, false interventions, and the physical cost of intervention together.</p>
+
+<p><strong>Study scope:</strong> One simulated robot configuration, one frozen policy, and six deterministic scenarios. Privileged simulator coordinates support external controller resets, so these results do not demonstrate fully autonomous recovery or hardware reliability. One clearance-only prestate differed slightly; excluding it preserves the qualitative contrast of 4/5 versus 0/5. Physical validation remains future work.</p>
+
+<p><a href="/#projects">Back to all projects</a></p>

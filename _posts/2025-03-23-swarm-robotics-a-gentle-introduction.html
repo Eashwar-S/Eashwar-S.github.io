@@ -1,0 +1,359 @@
+---
+title: "Swarm Robotics - A gentle introduction"
+date: 2025-03-23 00:52:17 -0400
+last_modified_at: 2025-07-17 17:03:15 -0400
+minutes_to_read: 11
+description: "Have you ever seen a group of birds flying in perfect formation, or ants teaming up to build a nest?"
+dek: false
+categories: ["Professional"]
+---
+<p>Have you ever seen a group of birds flying in perfect formation, or ants teaming up to build a nest? Those are natural swarms: lots of simple creatures working together, without a single boss telling everyone what to do. Swarm robotics tries to capture that same idea in the world of robots. Instead of one big, complicated machine, you have many smaller robots that each do something simple—and by coordinating with each other, they can achieve impressive results!</p>
+
+<h3 id="viewer-m51co74">Why Swarm Robotics?</h3>
+
+<ul>
+<li><strong>Scalability</strong>: If you need more work done, just add more robots.</li>
+<li><strong>Robustness</strong>: If one robot breaks, the swarm can keep going.</li>
+<li><p><strong>Flexibility</strong>: Small robots can tackle many tasks by reassigning roles among themselves.</p></li>
+</ul>
+
+<p>In large‐scale operations like warehouse sorting or search‐and‐rescue, a swarm of simple robots can sometimes beat a single, costly robot by <strong>dividing</strong> the workload. Of course, making these robots “swarm together” takes clever algorithms, which is where the fun and challenge begins. A great example is shown below of how Amazon uses a swarm of warehouse robots to optimize its fulfillment processes, drastically reducing order processing times and increasing overall efficiency.</p>
+
+<div class="video">
+<iframe src="https://www.youtube-nocookie.com/embed/4sEVX4mPuto" title="Amazon warehouse robots" loading="lazy" allowfullscreen></iframe>
+</div>
+
+<h3 id="viewer-6zj6i93">Let’s Get Hands‐On!</h3>
+
+<p>In this blog, I intend to simulate a small-scale swarm system using <strong>Ubuntu</strong> (any recent version, e.g. 20.04, 22.04, or 24.04) and <strong>ROS 2</strong> (Robot Operating System). For more information on ROS 2, you can follow the official <a href="https://docs.ros.org/en/humble/index.html">ROS 2 Installation Guide</a>. You can also need to clone or download the code from our <a href="https://github.com/Eashwar-S/swarm_turtlesim">GitHub repository</a></p>
+
+<p>Defining <span style="color: #E62214">GOAL</span> for small-scale swarm system</p>
+
+<p><span style="color: rgb(230, 34, 20)">I want a swarm of robots to collaboratively draw the pattern "</span><strong><span style="color: rgb(230, 34, 20)">SWARM ROBOTICS</span></strong><span style="color: rgb(230, 34, 20)">.</span>" Just like in research and the real world, I kept the goal of the small-scale swarm system vague for iterative development and learning. Why the words "<strong>SWARM ROBOTICS</strong>?" I chose this phrase because it (complex task) naturally breaks down into multiple letters (sub-tasks), perfect for demonstrating how swarm robots can multitask.</p>
+
+<p>Environment Setup</p>
+
+<p>We’ll start with the <a href="https://docs.ros.org/en/humble/Tutorials/Beginner-CLI-Tools/Introducing-Turtlesim/Introducing-Turtlesim.html"><strong>Turtlesim</strong> simulator</a>, a simple 2D environment where each “turtle” is like a small robot. Our <strong>task</strong> is to have these turtles “draw” the words <strong>SWARM ROBOTICS</strong> by visiting waypoints that outline each letter. We’ll begin with just <strong>one</strong> turtle (to learn the basics of controlling position and orientation), and then scale up to multiple turtles—showcasing how a group of robots can demonstrate swarm behavior.</p>
+
+<figure>
+<video controls preload="metadata" poster="/assets/img/posts/swarm-robotics-a-gentle-introduction/video-01-poster.jpg" width="498" height="568" src="/assets/video/posts/swarm-robotics-a-gentle-introduction/video-01.mp4"></video>
+</figure>
+
+<p>Turtlesim uses an 11×11 coordinate system for its drawing space, so the first task was figuring out <strong>which points</strong> (waypoints) each turtle should follow to form the letters in “SWARM ROBOTICS.” To do this, I plotted and tested the letter shapes using the <strong>matplotlib python package</strong>, then wrote down their coordinates so the turtle could trace them out correctly.</p>
+
+<figure>
+<img src="/assets/img/posts/swarm-robotics-a-gentle-introduction/fig-01.png" alt="" width="2194" height="2194" loading="lazy">
+</figure>
+
+<p>Robot Internal Components</p>
+
+<p>For moving the robot, we need two important components: Controller and Planner. If a robot is a car, the planner is Google Maps, and the controller is a person driving it. Google Maps gives you the route to go from point A to B, and the person applies brakes, acceleration, and steering to follow the route while avoiding other vehicles and obeying traffic signals.</p>
+
+<h3 id="viewer-nzxed19471">Controller and Planner:</h3>
+
+<p>To draw <strong>“SWARM ROBOTICS”</strong> in a structured way, each letter is broken down into a <strong>sequence of waypoints</strong>—points in the Turtlesim space that, when visited in order, form that letter’s shape. To accomplish this, we need both a <strong>planner</strong> and a <strong>controller</strong>:</p>
+
+<ol>
+<li><strong>Planner</strong> (High-Level):
+<ul>
+<li>The planner decides <strong>where</strong> the turtle should go next. In our case, it has a predefined set of waypoints for each letter.</li>
+<li>It also decides <strong>when</strong> the turtle has reached a waypoint and needs to switch to the next one. Essentially, the planner handles the overall “path” through the letters, making sure the turtle visits the correct points in the correct sequence.</li>
+</ul></li>
+<li><strong>Controller</strong> (Low-Level):
+<ul>
+<li>Once the planner says “go to waypoint (1.5, 8),” the controller figures out <strong>how</strong> to move there.</li>
+<li>This involves computing the linear and angular velocities (forward speed and turning speed) based on the turtle’s current position.</li>
+<li>If the turtle is facing the wrong direction, the controller turns it first; if it’s already aligned, the controller moves it forward until it’s close enough to the next waypoint.</li>
+</ul></li>
+</ol>
+
+<p>Both layers are crucial: the planner organizes all waypoints for each letter, and the controller ensures the turtle can precisely follow that plan in real-time.</p>
+
+<p>Math behind a simple Controller:</p>
+
+<p>To move the turtle from its current position (x, y) toward a target waypoint (x_t, y_t), we set two control signals: a linear velocity <em>v</em> (how fast the turtle goes forward) and an angular velocity ω (how fast it turns). First, we measure how far away the turtle is from the goal and figure out the direction we want it to face.</p>
+
+<figure>
+<img src="/assets/img/posts/swarm-robotics-a-gentle-introduction/fig-02.png" alt="" width="658" height="118" loading="lazy">
+</figure>
+
+<p>We compare that desired direction to the turtle’s current orientation and compute an angle error, making sure to keep that error in a sensible range (so we only turn the “short way around”).</p>
+
+<figure>
+<img src="/assets/img/posts/swarm-robotics-a-gentle-introduction/fig-03.png" alt="" width="1564" height="440" loading="lazy">
+</figure>
+
+<p>Next, we apply a simple proportional control. The angular velocity ω is a constant times the angle error: a big angle error means the turtle rotates faster, and a small angle error means a gentle turn. The linear velocity <em>v</em> is a separate constant times the distance to the goal, but only if the angle error is smaller than some threshold (like 0.1 radians). This prevents the turtle from driving in a wide curve if it is facing the wrong direction; it will turn in place first, and then move forward once aligned.</p>
+
+<figure>
+<img src="/assets/img/posts/swarm-robotics-a-gentle-introduction/fig-04.png" alt="" width="1938" height="584" loading="lazy">
+</figure>
+
+<p>Finally, after every position update, we check if the turtle is close enough to the current waypoint. If it is within a threshold distance (0.05), we say the waypoint is “reached” and move on to the next one. After visiting all waypoints for a letter, the turtle proceeds to the next letter.</p>
+
+<figure>
+<img src="/assets/img/posts/swarm-robotics-a-gentle-introduction/fig-05.png" alt="" width="724" height="66" loading="lazy">
+</figure>
+
+<p>With this approach—proportional control for turning and moving, plus a waypoint threshold—the turtle can smoothly traverse the Turtlesim environment and form each letter of “SWARM ROBOTICS.”</p>
+
+<h3 id="viewer-yynsg19547">SINGLE ROBOT IMPLEMENTATION:</h3>
+
+<p>I created a simple ROS package in Python that gives linear and angular velocities to a turtle in the Turtlesim simulator to follow the waypoints to draw the “SWARM ROBOTICS” pattern and it finished in <strong><span style="color: #E62214">24 minutes and 36 seconds</span></strong>. The output is not exactly as you hope as it shows how factors like distance threshold, angular error tolerance, and a basic proportional controller affect both precision and speed. For clarity, the video below is shown at <strong>16×</strong> normal speed.</p>
+
+<figure>
+<video controls preload="metadata" poster="/assets/img/posts/swarm-robotics-a-gentle-introduction/video-02-poster.jpg" width="498" height="572" src="/assets/video/posts/swarm-robotics-a-gentle-introduction/video-02.mp4"></video>
+</figure>
+
+<p>MULTI-ROBOT IMPLEMENTATION:</p>
+
+<p>Once we introduce <strong>multiple turtles</strong> into the same environment, a natural question arises: <strong>which turtle draws which letter?</strong> This is a classic <strong><span style="color: #E62214">task allocation</span></strong> problem, where we need to divide up the workload so that each robot contributes without stepping on another’s toes. Here each task is drawing a letter in "SWARM ROBOTICS". The below figure shows a example of task allocation done for 3 turtles.</p>
+
+<figure>
+<img src="/assets/img/posts/swarm-robotics-a-gentle-introduction/fig-06.png" alt="" width="1396" height="614" loading="lazy">
+</figure>
+
+<p>As you may have noticed, the tasks are assigned <strong>in a mutually exclusive way. I purposefully made this choice to eliminate swarm coordination because it is hard to do. Additionally, for such a simple "SWARM ROBOTICS" task swarm coordination might be overdoing it. But, I will explain when the swarm coordination becomes a necessity later in this blog.</strong></p>
+
+<p>By <strong>assigning tasks (letters) in a mutually exclusive way</strong>, we ensure that no two turtles attempt to draw the same letter hence no collision possibility. Once the letters are <strong>uniquely</strong> assigned, each turtle can draw its portion in parallel with minimal overlap, which <strong>significantly speeds up</strong> the overall time compared to a single-turtle scenario. But, how do we allocate tasks in a mutually exclusive way?</p>
+
+<p><strong>Task Allocation Using an Auction Algorithm</strong></p>
+
+<p>One powerful tool is the <strong>auction algorithm</strong>, originally introduced by Dimitri Bertsekas [1] to solve one-to-one assignment problems. The auction algorithm is an iterative algorithm that converges to give the optimal solution when there are equal numbers of robots and tasks meaning each robot gets one unique task to perform. Well, in our case there are 13 letters (tasks) in SWARM ROBOTICS hence we need 13 turtles. This is not realistic in the real world from a cost perspective. So, we modify this auction algorithm to solve the general assignment problem which works sub-optimally irrespective of the number of robots or tasks.</p>
+
+<h3 id="viewer-kib2o77685">What Is the Auction Algorithm?</h3>
+
+<p>The auction algorithm is a method for <strong>assigning tasks to agents</strong> (in our case, letters to turtles) to minimize the overall “cost.” The cost here is the total distance traveled by all the turtles to draw the pattern, In classical form, it works like a real auction:</p>
+
+<ol>
+<li><strong>Tasks</strong> are like “items for sale.”</li>
+<li><strong>Agents</strong> (robots/turtles) place <strong>bids</strong> on the tasks they want, based on how “cheap” or “easy” it is for them to complete those tasks.</li>
+<li>As tasks receive higher bids, their <strong>prices</strong> go up. Eventually, each task ends up with exactly the agent that values it the most (i.e., can do it at the least cost).</li>
+</ol>
+
+<h3 id="viewer-2x4od77707">How It Works (A Simple 2-Turtle Example)</h3>
+
+<p>Imagine we have <strong>two turtles</strong> (Turtle A and Turtle B) and just four letters to assign, say <strong>S, W, A, R</strong>:</p>
+
+<ul>
+<li><strong>Initial State</strong>
+<ul>
+<li>Each letter has a price of <strong>0</strong>.</li>
+<li>No turtle owns any letter yet.</li>
+<li>No turtle has started traveling any amount of distance.</li>
+</ul></li>
+</ul>
+
+<div class="table-wrap">
+<table>
+<tbody>
+<tr><td>'S' price</td><td>'W' price</td><td>'A' price</td><td>'R' price</td></tr>
+<tr><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="table-wrap">
+<table>
+<tbody>
+<tr><td>Turtle A distance</td><td>Turtle B distance</td></tr>
+<tr><td>0</td><td>0</td></tr>
+</tbody>
+</table>
+</div>
+
+<ul>
+<li><strong>Turtle Evaluations (Round 1)</strong>
+<ul>
+<li>Each turtle <strong>computes the cost</strong> of drawing each letter, typically based on distance.</li>
+<li>Turtle A: finds <strong>S</strong> the <span style="color: #E62214">cheapest</span> (<span style="color: #E62214">5</span>), <span style="color: #9A27D5">second cheapest</span> is <strong>R</strong> (<span style="color: #9A27D5">6</span>).</li>
+<li>Turtle B: finds <strong>W</strong> the <span style="color: #E62214">cheapest</span> (<span style="color: #E62214">4</span>), <span style="color: #9A27D5">second cheapest</span> is <strong>R</strong> (<span style="color: #9A27D5">5</span>).</li>
+<li>Below are sample costs:</li>
+</ul></li>
+</ul>
+
+<div class="table-wrap">
+<table>
+<tbody>
+<tr><td></td><td>'S' cost</td><td>'W' cost</td><td>'A' cost</td><td>'R' cost</td></tr>
+<tr><td>Turtle A</td><td><span style="color: #E62214">5</span></td><td>7</td><td>9</td><td><span style="color: #9A27D5">6</span></td></tr>
+<tr><td>Turtle B</td><td>8</td><td><span style="color: #E62214">4</span></td><td>10</td><td><span style="color: #9A27D5">5</span></td></tr>
+</tbody>
+</table>
+</div>
+
+<ul>
+<li><strong>Bidding (Round 1)</strong>
+<ul>
+<li><p>Each turtle <strong>bids</strong> on its best letter. The <strong>bid</strong> is the letter’s current price plus an increment turtle.</p>
+<figure>
+<img src="/assets/img/posts/swarm-robotics-a-gentle-introduction/fig-07.png" alt="" width="1682" height="105" loading="lazy">
+</figure></li>
+<li>ϵ is very small say 0.01. This ensures that if another turtle has already bid for that letter, the new turtle must bid above the current price to claim it.</li>
+<li>The new bid formula is a simple way to make sure that not one turtle gets over-allocated with many tasks, as with each task allocation, the robot's ability to bid higher decreases because we are dividing by the distance traveled by the turtle.</li>
+<li>So, a turtle that has not yet allocated any letters will place a higher bid and win the auction.</li>
+<li><span style="color: #E62214">The second benefit of the bid formula and perhaps the point of this blog when you have multiple robots and multiple tasks that need to be allocated, equitable (or close) allocation of tasks amongst robots will result in the quickest completion of all tasks. </span></li>
+<li>The statement is assuming all robots have the same capabilities.</li>
+</ul></li>
+</ul>
+
+<div class="table-wrap">
+<table>
+<tbody>
+<tr><td></td><td>'S' price</td><td>'W' price</td><td>'A' price</td><td>'R' price</td></tr>
+<tr><td>Turtle A</td><td><span style="color: rgb(230, 34, 20)">0+6-5+0.01 = 1.01</span></td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Turtle B</td><td>0</td><td><span style="color: rgb(230, 34, 20)">0+5-4+0.01 =1.01</span></td><td>0</td><td>0</td></tr>
+</tbody>
+</table>
+</div>
+
+<ul>
+<li><strong>Task “Ownership” Updates (Round 1)</strong>
+<ul>
+<li>S is now “won” by Turtle A (price = 1.01).</li>
+<li>W is now “won” by Turtle B (price = 1.01).</li>
+<li>Letters A and R remain at price = 0 (unassigned).</li>
+<li>Finally, turtle distances are updated based on the assignment.</li>
+</ul></li>
+</ul>
+
+<div class="table-wrap">
+<table>
+<tbody>
+<tr><td>Turtle A distance</td><td>Turtle B distance</td></tr>
+<tr><td>5</td><td>4</td></tr>
+</tbody>
+</table>
+</div>
+
+<ul>
+<li><strong>Repeat (Round 2)</strong>
+<ul>
+<li>Turtle A: finds R the <span style="color: rgb(230, 34, 20)">cheapest</span> (<span style="color: rgb(230, 34, 20)">6</span>), <span style="color: rgb(154, 39, 213)">second cheapest</span> is <strong>A</strong> (<span style="color: rgb(154, 39, 213)">9</span>).</li>
+<li>Turtle B: finds R the <span style="color: rgb(230, 34, 20)">cheapest</span> (<span style="color: rgb(230, 34, 20)">5</span>), <span style="color: rgb(154, 39, 213)">second cheapest</span> is <strong>A</strong> (<span style="color: #9A27D5">10</span>).</li>
+<li>Below are sample costs:</li>
+</ul></li>
+</ul>
+
+<div class="table-wrap">
+<table>
+<tbody>
+<tr><td></td><td>'S' cost</td><td>'W' cost</td><td>'A' cost</td><td>'R' cost</td></tr>
+<tr><td>Turtle A</td><td>5</td><td>7</td><td><span style="color: #9A27D5">9</span></td><td><span style="color: #E62214">6</span></td></tr>
+<tr><td>Turtle B</td><td>8</td><td>4</td><td><span style="color: #9A27D5">10</span></td><td><span style="color: #E62214">5</span></td></tr>
+</tbody>
+</table>
+</div>
+
+<ul>
+<li><strong>Bidding (Round 2)</strong>
+<ul>
+<li>Now we need to consider the turtle distances in the bid formula.</li>
+<li>Turtle A: new bid on R = (0 + (9 - 6) + 0.01)/5 = <strong> 0.62</strong></li>
+<li>Turtle B: new bid on R = (0 + (10 - 5) + 0.01)/4 = <strong> 1.25</strong></li>
+</ul></li>
+</ul>
+
+<div class="table-wrap">
+<table>
+<tbody>
+<tr><td></td><td>'S' price</td><td>'W' price</td><td>'A' price</td><td>'R' price</td></tr>
+<tr><td>Turtle A</td><td>1.01</td><td>0</td><td>0</td><td>0.62</td></tr>
+<tr><td>Turtle B</td><td>0</td><td>1.01</td><td>0</td><td>1.25</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="table-wrap">
+<table>
+<tbody>
+<tr><td>Turtle A distance</td><td>Turtle B distance</td></tr>
+<tr><td>5</td><td>9</td></tr>
+</tbody>
+</table>
+</div>
+
+<ul>
+<li><strong>Task “Ownership” Updates (Round 2)</strong>
+<ul>
+<li>R is now “won” by Turtle B (price = 1.25).</li>
+</ul></li>
+<li><strong>Bidding (Round 3)</strong>
+<ul>
+<li>As there is only one task left there is no first or second best.</li>
+<li>Turtle A: new bid on A = (0 + 0.01)/5 =</li>
+<li>Turtle B: new bid on A = (0 + 0.01)/9</li>
+<li>A is automatically “won” by Turtle A because of a higher bid than Turtle B mainly because it has traveled less distance.</li>
+</ul></li>
+<li>Final Assignment:</li>
+</ul>
+
+<p class="center"><span style="color: #FF4600">S   →  Turtle A</span></p>
+
+<p class="center"><span style="color: #FF4600">W  → Turtle B</span></p>
+
+<p class="center"><span style="color: #FF4600">R   →  Turtle B</span></p>
+
+<p class="center"><span style="color: #FF4600">A   →  Turtle A</span></p>
+
+<div class="table-wrap">
+<table>
+<tbody>
+<tr><td>Turtle A distance</td><td>Turtle B distance</td></tr>
+<tr><td>14</td><td>9</td></tr>
+</tbody>
+</table>
+</div>
+
+<ul>
+<li>The algorithm iterates until <strong>every</strong> letter is “won” by exactly one turtle:
+<ul>
+<li><strong>No overlaps</strong>: each letter is assigned to only one turtle.</li>
+<li><strong>Cost Efficiency</strong>: tasks end up with the turtle that can do them at the lowest relative cost, so overall cost is minimized or near‐minimized.</li>
+</ul></li>
+</ul>
+
+<p>As each letter’s “price” rises, only the turtle that can handle it the most efficiently (lowest cost) remains willing to bid on it. Eventually, every letter is assigned to exactly one turtle—<strong>no overlaps</strong>.</p>
+
+<h3 id="viewer-tfwfz77809">Why an Auction Algorithm?</h3>
+
+<ul>
+<li><strong>Decentralized Friendly</strong>: Although we can implement it with a central “auctioneer,” the math and logic can be distributed among the turtles (they each broadcast bids, and “ownership” updates spread throughout the network).</li>
+<li><strong>Proven Effectiveness</strong>: Auction algorithms are known to converge to <strong>optimal or near‐optimal</strong> solutions in assignment problems. That means minimal overall “cost” (e.g., total travel distance) or maximum efficiency in many scenarios.</li>
+</ul>
+
+<p>In the next part, we’ll see how applying this <strong>auction logic</strong> to “SWARM ROBOTICS” allows each turtle to “grab” the letters it can draw most cheaply, resulting in a faster (and conflict‐free) multi‐robot solution.</p>
+
+<p>Simulation Results</p>
+
+<p>For the multi-robot <strong>simulation</strong>, we begin by <strong>randomly spawning</strong> a given number of turtles across the 11×11 environment. We then run the <strong>auction algorithm</strong> to assign each letter (task) of “SWARM ROBOTICS” to exactly one robot. After the assignment, every turtle draws its allocated letters in parallel, using simple proportional controllers for movement. The process is repeated for different numbers of turtles—2, 4, 6, 8, 10, 11, 12, 13, and 14—and the results are compiled into a <strong>GIF</strong> to visualize how multiple turtles working together can drastically cut down on total drawing time.</p>
+
+<figure>
+<img src="/assets/img/posts/swarm-robotics-a-gentle-introduction/fig-08.gif" alt="" width="800" height="925" loading="lazy">
+</figure>
+
+<p>The <strong>graph</strong> below plots the final time required to complete “SWARM ROBOTICS” against the number of robots. The red dashed line shows the single‐robot scenario taking far longer (well over 1400 seconds), while the blue dashed line demonstrates how increasing the swarm size steadily <strong>reduces</strong> the overall time. By about 12–14 turtles, the pattern is drawn in roughly 240 seconds, highlighting the <strong>efficiency gains</strong> achieved through task allocation and parallel work.</p>
+
+<figure>
+<img src="/assets/img/posts/swarm-robotics-a-gentle-introduction/fig-09.png" alt="" width="800" height="600" loading="lazy">
+</figure>
+
+<p>Findings</p>
+
+<p>It doesn't take a genius to see that adding more robots can speed up a complex task. However, the challenge is knowing how many to use and how to assign them. Beyond a certain point, more robots yield diminishing returns. For example, adding a second robot might cut the drawing time by 10 minutes, but adding two more only saves 6 minutes. There's an optimal point where every robot is busy all the time. Finding that sweet spot requires optimization, and the current auction algorithm sometimes falls short. For instance, when using 10, 12, 13, or 14 turtles, one turtle was never used. This happens because the general assignment problem is NP-hard, and the auction algorithm uses a greedy heuristic that focuses on the best immediate match rather than long-term planning.</p>
+
+<p>Resilient Swarm</p>
+
+<p>There was one aspect that was briefly touched upon earlier in this blog: swarm communication. For example, in our pattern drawing scenario, if one turtle fails to complete its task, effective communication allows the other turtles to be alerted and take over the assignment. This ensures that even in the face of individual robot failures, the overall task continues to progress—a critical feature of any resilient swarm. In essence, the swarm becomes self-organizing, with each unit ready to adapt and reassign tasks dynamically. This resilience against uncertainty, whether due to hardware malfunctions or unpredictable environments, is a key area of research. By developing robust communication protocols and adaptive algorithms, we can design swarms that not only optimize task allocation but also maintain high levels of performance and reliability under adverse conditions.</p>
+
+<p><strong>Conclusion</strong></p>
+
+<p>In summary, optimizing task allocation in robot swarms is a multifaceted challenge that goes beyond simply adding more robots. The auction algorithm offers a practical, albeit sometimes suboptimal, method for assigning tasks efficiently. However, its limitations—especially when considering real-world issues like robot failures—highlight the need for resilient swarm behavior. By integrating robust communication protocols and adaptive strategies, we can design systems where each robot not only contributes effectively under normal conditions but also compensates for unexpected disruptions. Moving forward, research in resilient swarms and advanced optimization algorithms will be critical in realizing fully autonomous, efficient, and fault-tolerant robotic systems.</p>
+
+<p>Github repo: <a href="https://github.com/Eashwar-S/swarm_turtlesim">link</a></p>
+
+<p>References</p>
+
+<ol>
+<li><p>Bertsekas, D. P. (1979). A distributed algorithm for the assignment problem. <em>Lab. for Information and Decision Systems Working Paper, MIT</em>.</p></li>
+</ol>

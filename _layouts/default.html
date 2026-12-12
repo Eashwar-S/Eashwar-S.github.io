@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{% seo %}
+{% feed_meta %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap">
+<link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}">
+</head>
+<body>
+<div class="wrap">
+
+<header class="site-header">
+<a class="brand" href="{{ '/' | relative_url }}">{{ site.title }}</a>
+<nav class="site-nav" aria-label="Main">
+<a href="{{ '/#research' | relative_url }}">Research</a>
+<a href="{{ '/#projects' | relative_url }}">Projects</a>
+<a href="{{ '/#writing' | relative_url }}">Writing</a>
+<a href="{{ site.cv_url }}">CV</a>
+</nav>
+</header>
+
+<main>
+{{ content }}
+</main>
+
+<footer class="site-footer">
+<div>&copy; {{ site.time | date: "%Y" }} {{ site.title }}</div>
+<nav aria-label="Contact">
+<a href="mailto:eashwar.sathyamurthy@gmail.com">eashwar.sathyamurthy@gmail.com</a>
+<a href="https://github.com/Eashwar-S">GitHub</a>
+<a href="https://www.linkedin.com/in/eashwar-sathyamurthy/">LinkedIn</a>
+<a href="{{ '/feed.xml' | relative_url }}">RSS</a>
+</nav>
+</footer>
+
+</div>
+<script src="{{ '/assets/js/site.js' | relative_url }}" defer></script>
+</body>
+</html>

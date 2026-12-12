@@ -1,0 +1,633 @@
+---
+title: "Reasoning Should Travel: How Relay Traces Help Local Models Go Beyond Repetition"
+date: 2026-08-20 21:18:53 -0400
+minutes_to_read: 33
+description: "A detailed experiment in relay reasoning: how local language models can carry tested state across attempts, recover from runtime failures, avoid redundant traces, and make verifiable commitments."
+image: /assets/img/posts/reasoning-should-travel-how-relay-traces-help-local-models-go-beyond-repetition/fig-16.png
+categories: ["Professional"]
+---
+<p><em>A notebook-style experiment in executable reasoning, human knowledge transfer, and the discipline of carrying tested state forward.</em></p>
+
+<h2 id="viewer-section-table-of-contents">Table of Contents</h2>
+
+<ol>
+<li><a href="#viewer-section-reasoning-already-travels-between-people">Reasoning Already Travels Between People</a></li>
+<li><a href="#viewer-section-the-research-question-can-tested-state-replace-repetition">The Research Question</a></li>
+<li><a href="#viewer-section-what-the-completed-runs-reveal">Completed Benchmark Results</a></li>
+<li><a href="#viewer-section-experimental-context-model-hardware-and-budgets">Experimental Context and the Relay Runner</a></li>
+<li><a href="#viewer-section-two-prompt-contracts">Two Prompt Contracts</a></li>
+<li><a href="#viewer-section-math-500-problem-474-from-magic-square-to-verified-answer">MATH-500 Problem 474</a></li>
+<li><a href="#viewer-section-one-shot-failure-and-relay-recovery">One-Shot Failure and Relay Recovery</a></li>
+<li><a href="#viewer-section-aime-problem-6-recovering-from-a-numerical-dead-end">AIME Problem 6</a></li>
+<li><a href="#viewer-section-representation-comes-before-computation">Four Principles of Reliable Relay Reasoning</a></li>
+<li><a href="#viewer-section-relationship-to-prior-work">Relationship to Prior Work</a></li>
+<li><a href="#viewer-section-reasoning-should-travel">Reasoning Should Travel</a></li>
+<li><a href="#viewer-section-references">References</a></li>
+</ol>
+
+<figure>
+<img src="/assets/img/posts/reasoning-should-travel-how-relay-traces-help-local-models-go-beyond-repetition/fig-01.gif" alt="Animation showing four relay stages handing a compact packet of tested reasoning state forward." loading="lazy">
+<figcaption>A reasoning trace is passed from representation to testing, verification, and final commitment.</figcaption>
+</figure>
+
+<h2 id="viewer-section-reasoning-already-travels-between-people">Reasoning Already Travels Between People</h2>
+
+<p>When a person solves a hard problem, the work rarely looks like a clean line from question to answer. A student reads the statement once, draws a diagram, notices a contradiction, rewrites the diagram, tries a small case, checks the arithmetic, and only then says the answer aloud. A good mathematician may appear fast, but the speed hides a discipline: do not confuse a guess with a derivation, do not confuse a derivation with a verified result, and do not confuse a verified result with a submitted answer.</p>
+
+<p>Human reasoning is also rarely confined to one head. A scientist inherits an apparatus, a notation, and a stack of failed hypotheses. A junior engineer receives a bug report that contains the last reproducible state rather than the entire history of the codebase. A mathematician begins from lemmas proved by people who are no longer alive. The next person does not restart from the original question. They receive a compressed frontier: what has been established, what remains uncertain, and where effort should go next.</p>
+
+<p>This pattern has biological and cultural precedents, although none is identical to an LLM relay. Research on cumulative culture shows that human groups can preserve improvements and build solutions that exceed what isolated individuals produce; in a comparative puzzle-box experiment, children combined observation, teaching, and prosocial behavior in ways that supported cumulative improvement (Dean et al., 2012). The interactionist account of reasoning similarly argues that producing and evaluating reasons are deeply social functions, often sharpened by dialogue rather than private reflection alone (Mercier &amp; Sperber, 2011). At a wider biological scale, animal groups can integrate distributed information into collective decisions even though no individual has a global view (Couzin, 2009).</p>
+
+<p>Social insects offer a second, more indirect analogy. In stigmergy, one animal changes an environment and that change guides later activity: a pheromone trail, a partly built nest wall, or another persistent local cue becomes shared external state (Theraulaz &amp; Bonabeau, 1999). A relay trace behaves like an informational footprint, but with an important difference. It is explicit and typed. The next reasoner receives a representation, a candidate, a runtime error, a verifier-independent observation, or a confidence estimate—not merely a scalar attraction signal. Relay reasoning is therefore best understood as <strong>structured continuation</strong>, not biological imitation.</p>
+
+<figure>
+<img src="/assets/img/posts/reasoning-should-travel-how-relay-traces-help-local-models-go-beyond-repetition/fig-02.png" alt="High-level diagram contrasting a productive relay path through representation, formalization, execution, verification, and commitment with several redundant restarts." width="1600" height="900" loading="lazy">
+<figcaption><em>Relay reasoning advances an existing trace instead of repeatedly rebuilding its settled prefix.</em></figcaption>
+</figure>
+
+<p>That human discipline is the motivation behind this experiment. The benchmark is not only asking whether a Qwen language model can produce correct numbers. It is asking whether a compressed, locally hosted model can be placed inside a structure that resembles careful human work: a notebook, a calculator, an error log, and a rule that says the final answer is a commitment. The model is not rewarded for sounding confident. It is rewarded only when a parseable <span style="color: #1F5A6A">RESULT</span>—the runner's explicit final-answer line—survives a hidden verifier that it cannot see during the run.</p>
+
+<p>The public experiment suite evaluates that idea on two mathematical datasets. <strong>MATH-500</strong> is a 500-problem evaluation set spanning several high-school mathematics domains and multiple answer formats. <strong>AIME 2026</strong> is the thirty-problem American Invitational Mathematics Examination, whose answers are exact integers from 000 through 999. The repository stores their generated artifacts under <a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_math500_results">results/qwen_math500_results/</a> and <a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_aime_results">results/qwen_aime_results/</a>. These names are output directories, not model variants: each contains aggregate summaries followed by one folder per benchmark problem, and each problem folder separates the <span style="color: #1F5A6A">one_shot_python</span> and <span style="color: #1F5A6A">relay_python</span> protocols.</p>
+
+<p>The main MATH-500 example is <a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_math500_results/math500_474">problem 474</a>, a Prealgebra Level 5 magic-square problem. Its <a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_math500_results/math500_474/relay_python">relay_python trace</a> records five bounded attempts, including the generated code, runtime feedback, progress handed to the next attempt, and final report. The example is interesting not because the answer is exotic, but because the model found the answer before it successfully submitted it. The AIME counterpart is <a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_aime_results/aime26_06">AIME 2026 problem 6</a>: its <a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_aime_results/aime26_06/one_shot_python">one-shot trace</a> produced useful mathematical evidence but crashed before submission, whereas its <a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_aime_results/aime26_06/relay_python">relay trace</a> recovered and submitted the correct integer <span style="color: #1F5A6A">441</span>.</p>
+
+<p>The problem is a magic square. A diagram gives a 3 by 3 grid whose entries are expressions such as <span style="color: #1F5A6A">n - 3</span>, <span style="color: #1F5A6A">2n - 9</span>, <span style="color: #1F5A6A">n + 1</span>, and fixed numbers such as <span style="color: #1F5A6A">1</span>, <span style="color: #1F5A6A">2</span>, and <span style="color: #1F5A6A">3</span>. A magic square requires every row, every column, and both main diagonals to have the same sum. The task is simply to find <span style="color: #1F5A6A">n</span>. On paper, this can be solved in a few lines once the diagram has been read correctly. In a tool-augmented model run, however, the hard part is not only algebra. The hard part is preserving a correct representation of the diagram, checking the equations, handling runtime failures, and emitting the final answer in exactly the format the evaluator expects.</p>
+
+<p>That is why this example is a good small window into reasoning. It shows that reasoning is not a hidden private string of words. In a reliable system, reasoning becomes a loop of representation, execution, observation, repair, and final commitment. This is close in spirit to work on chain-of-thought prompting, where intermediate steps help models solve multi-step problems (Wei et al., 2022), but it is also closer to program-aided reasoning, where the model writes executable structure and delegates arithmetic or symbolic manipulation to a runtime (Gao et al., 2022). In the MATH-500 trace, the Python interpreter is not a decoration. It is the surface on which the model's assumptions become testable.</p>
+
+<p>That human analogy becomes useful only when it is translated into a testable systems question. The next section therefore moves from motivation to the precise comparison implemented in the repository.</p>
+
+<h2 id="viewer-section-the-research-question-can-tested-state-replace-repetition">The Research Question: Can Tested State Replace Repetition?</h2>
+
+<p>The implementation, runners, benchmark preparation scripts, and experiment layout are available in the public <a href="https://github.com/Eashwar-S/Relay_reasoning">Relay Reasoning repository</a>. Its <a href="https://github.com/Eashwar-S/Relay_reasoning/blob/main/README.md">README</a> explains how the project is installed, how the two datasets are prepared, how a run is launched, and what every output folder contains. The repository separates benchmark inputs, runner code, and generated results; that separation matters because a relay should be auditable as a system, not treated as a mysterious prompt incantation.</p>
+
+<p>The experiment asks a deliberately narrow question: when a local language model is allowed to write and run Python, does it reason better if the interaction is organized as a relay of bounded attempts rather than as one large single-shot completion?</p>
+
+<p>This is not only a leaderboard question. The goal is to make reasoning inspectable. A final answer tells us whether the model landed in the right place, but it usually hides how the system moved through the problem. A trace tells us more. It shows whether the model parsed the problem correctly, whether it formed equations correctly, whether it used computation as verification or as decoration, whether the runtime caught a bug, and whether later attempts reused useful information or started over.</p>
+
+<p>The local benchmark runner therefore compares two named protocols. In <span style="color: #1F5A6A">one_shot_python</span>, the model receives one large output budget and one Python execution chance; it must solve, verify, and submit in a single code block. In <span style="color: #1F5A6A">relay_python</span>, the model receives smaller per-attempt budgets but may use several attempts. Early attempts can omit <span style="color: #1F5A6A">RESULT</span> and print useful observations. The runner then feeds only operational feedback into the next prompt. That feedback can include stdout, stderr, exit code, selected code-block diagnostics, and compact summaries. It does not include hidden answer-key correctness. The two concrete directory names used later in the essay therefore mean “single execution” and “bounded sequence of executions,” respectively—not two different models.</p>
+
+<figure>
+<img src="/assets/img/posts/reasoning-should-travel-how-relay-traces-help-local-models-go-beyond-repetition/fig-03.gif" alt="Split-screen animation comparing redundant one-shot restarts with a single trace extended by successive relay attempts." loading="lazy">
+<figcaption>Independent attempts repeatedly pay for the same prefix, while a relay spends new compute at the frontier.</figcaption>
+</figure>
+
+<p>The motivation is practical. If a local model is going to be used as a reasoning agent, we need to know whether extra inference-time structure can compensate for limited model size, quantization, and hardware constraints. We also need to know what kind of structure helps. Sometimes the answer is not "more tokens." Sometimes it is "a better loop."</p>
+
+<p>Testing that loop requires benchmarks that expose different kinds of failure. MATH-500 provides variety, while AIME provides a strict commitment contract.</p>
+
+<h2 id="viewer-section-two-benchmarks-two-different-pressures">Two Benchmarks, Two Different Pressures</h2>
+
+<p>MATH-500 and AIME are useful together because they stress different parts of the same reasoning stack.</p>
+
+<p>MATH-500 gives breadth. It contains problems across algebra, number theory, geometry, prealgebra, counting and probability, intermediate algebra, and precalculus. It also contains mixed answer formats. Some answers are integers, but others are fractions, radicals, symbolic expressions, intervals, equations, or short text. That makes it a strong test of whether the model and runner can preserve exact mathematical form instead of collapsing everything into decimals. It also tests whether the parser and verifier can normalize equivalent answers without being too permissive.</p>
+
+<p>AIME gives strictness. AIME answers are integers, and the evaluation target is a single exact number. That makes it easier to audit leakage, formatting, and final-answer discipline. If the model prints <span style="color: #1F5A6A">RESULT: 7</span>, there is little ambiguity about what was submitted. Because the completed <a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_aime_results">AIME result tree</a> contains both protocols for all thirty problems, AIME can play a second role in the essay: it is no longer only a design target; it is a compact pressure test of the relay protocol.</p>
+
+<p>Together, the two benchmarks help separate several questions. MATH-500 asks whether the system can survive varied mathematical language and answer formats. AIME asks whether the system can do careful multi-step reasoning under an integer-answer contract. The shared research question is whether a relay with executable feedback can improve a local model's reasoning without giving it answer-key feedback during the run.</p>
+
+<p>With those roles established, the aggregate results can be read as evidence about both accuracy and failure recovery—not as a single undifferentiated score.</p>
+
+<h2 id="viewer-section-what-the-completed-runs-reveal">What the Completed Runs Reveal</h2>
+
+<p>The aggregate numbers below come from the summary files at the top of each result tree. The <a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_math500_results">MATH-500 results directory</a> contains 500 paired problem traces together with <a href="https://github.com/Eashwar-S/Relay_reasoning/blob/main/results/qwen_math500_results/benchmark_summary.csv">benchmark_summary.csv</a>. The <a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_aime_results">AIME results directory</a> applies the same two protocols to thirty exact-integer contest problems. Because every problem was run once in each mode, the comparison can be read two ways: as an aggregate accuracy difference and as a paired outcome for the same problem.</p>
+
+<figure>
+<img src="/assets/img/posts/reasoning-should-travel-how-relay-traces-help-local-models-go-beyond-repetition/fig-04.png" alt="Two-panel chart comparing aggregate verified accuracy and paired per-problem outcomes for MATH-500 and AIME 2026." width="2763" height="1617" loading="lazy">
+<figcaption><em>Relay raises verified accuracy on both benchmarks, while paired outcomes show recoveries, regressions, persistent successes, and persistent failures.</em></figcaption>
+</figure>
+
+<h3 id="viewer-section-the-headline-gain-comes-from-many-more-recoveries-than-regressions">The Headline Gain Comes from Many More Recoveries Than Regressions</h3>
+
+<p>The aggregate comparison is substantial on MATH-500:</p>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th><strong>Mode</strong></th><th><strong>Problems</strong></th><th><strong>Verified correct</strong></th><th><strong>Accuracy</strong></th><th><strong>Submitted answers</strong></th><th><strong>Average attempts</strong></th></tr>
+</thead>
+<tbody>
+<tr><td>`one_shot_python`</td><td>500</td><td>318</td><td>63.6 percent</td><td>349</td><td>1.00</td></tr>
+<tr><td>`relay_python`</td><td>500</td><td>445</td><td>89.0 percent</td><td>495</td><td>1.45</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>On AIME, the absolute change is smaller but still visible:</p>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th><strong>Mode</strong></th><th><strong>Problems</strong></th><th><strong>Verified correct</strong></th><th><strong>Accuracy</strong></th><th><strong>Submitted answers</strong></th><th><strong>Average attempts</strong></th></tr>
+</thead>
+<tbody>
+<tr><td>`one_shot_python`</td><td>30</td><td>18</td><td>60.0 percent</td><td>20</td><td>1.00</td></tr>
+<tr><td>`relay_python`</td><td>30</td><td>21</td><td>70.0 percent</td><td>24</td><td>2.37</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>The paired view explains where those net changes came from. On MATH-500, 305 problems were correct in both modes, 140 were recovered by relay, 13 were correct only in one-shot mode, and 42 remained wrong in both. The difference between 140 recoveries and 13 regressions is the observed net gain of 127 correct answers. On AIME, 17 problems were correct in both modes, four were recovered, one regressed, and eight remained wrong, producing the net gain of three. Relay therefore improved the aggregate because recoveries outnumbered regressions, not because every individual trace improved.</p>
+
+<p>This distinction matters methodologically. The results are a paired protocol comparison for one quantized model and one runner configuration; they are not a universal estimate of how much any model will gain from retries. The next plots ask a more diagnostic question: where did the recoveries occur?</p>
+
+<h3 id="viewer-section-the-math-500-gain-widens-with-difficulty-aime-is-more-selective">The MATH-500 Gain Widens with Difficulty; AIME Is More Selective</h3>
+
+<figure>
+<img src="/assets/img/posts/reasoning-should-travel-how-relay-traces-help-local-models-go-beyond-repetition/fig-05.png" alt="Two-panel chart of MATH-500 accuracy by difficulty level and AIME accuracy by problem-position band." width="2658" height="1599" loading="lazy">
+<figcaption><em>MATH-500 relay gains increase with difficulty, while AIME gains concentrate in the middle and late problem bands and regress in the early band.</em></figcaption>
+</figure>
+
+<p>MATH-500 shows a clear descriptive gradient. At Level 1, verified accuracy rises from 74.4 to 95.3 percent, a gain of 20.9 percentage points. At Level 5, it rises from 48.5 to 80.6 percent, a gain of 32.1 points and 43 additional correct answers. The intermediate levels move in the same direction: +18.9 points at Level 2, +24.8 at Level 3, and +25.0 at Level 4. The runner appears to recover more value where the first attempt has more opportunities to misread, misformalize, or fail at the interface.</p>
+
+<p>AIME prevents that pattern from becoming an easy slogan. Across its two fifteen-problem exams, the early positions P1–P5 fall from 8 of 10 correct to 7 of 10. The middle positions P6–P10 rise from 6 of 10 to 9 of 10, and the late positions P11–P15 rise from 4 of 10 to 5 of 10. Because each band contains only ten problems, these are descriptive counts rather than stable estimates. Even so, they reveal an important limit: additional attempts can repair difficult traces, but they can also disturb a correct early solution.</p>
+
+<p>The single AIME regression is <a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_aime_results/aime26_16">problem 16</a>, where one-shot was correct and relay was wrong. The four recoveries are <a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_aime_results/aime26_06">problem 6</a>, <a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_aime_results/aime26_09">problem 9</a>, <a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_aime_results/aime26_12">problem 12</a>, and <a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_aime_results/aime26_22">problem 22</a>. These repository identifiers are stable problem folders, not separate model variants.</p>
+
+<h3 id="viewer-section-subject-area-gains-are-broad-not-confined-to-one-kind-of-mathematics">Subject-Area Gains Are Broad, Not Confined to One Kind of Mathematics</h3>
+
+<figure>
+<img src="/assets/img/posts/reasoning-should-travel-how-relay-traces-help-local-models-go-beyond-repetition/fig-06.png" alt="Horizontal dumbbell chart of one-shot and relay accuracy across seven MATH-500 subject areas." width="2584" height="1549" loading="lazy">
+<figcaption><em>Relay improves verified accuracy in all seven MATH-500 subject areas, with the largest gains in intermediate algebra, geometry, and prealgebra.</em></figcaption>
+</figure>
+
+<p>Every MATH-500 subject area moves upward. Intermediate algebra has the largest increase, from 55.7 to 89.7 percent (+34.0 points), followed by geometry from 56.1 to 87.8 (+31.7) and prealgebra from 63.4 to 92.7 (+29.3). Counting and probability gains 28.9 points, precalculus 26.8, and number theory 24.2. Algebra begins with the strongest one-shot baseline at 78.2 percent and rises to 91.1 percent, so its smaller 12.9-point gain should not be read as a weakness of relay; it partly reflects less room to recover.</p>
+
+<p>This breadth supports a protocol-level interpretation. The relay is not merely patching one answer format or one mathematical domain. It is giving the runner repeated opportunities to repair representations, programs, and submissions across several kinds of problem. The evidence remains descriptive, however: category sizes range from 38 counting-and-probability problems to 124 algebra problems, and no uncertainty intervals are reported here.</p>
+
+<h3 id="viewer-section-relay-converts-interface-failures-into-more-informative-mathematical-failures">Relay Converts Interface Failures into More Informative Mathematical Failures</h3>
+
+<figure>
+<img src="/assets/img/posts/reasoning-should-travel-how-relay-traces-help-local-models-go-beyond-repetition/fig-07.png" alt="Two-panel chart of failure-reason counts and paired recoveries versus regressions." width="2646" height="1636" loading="lazy">
+<figcaption><em>Relay sharply reduces rejected code and missing-result failures on MATH-500; most remaining relay errors are wrong submitted results.</em></figcaption>
+</figure>
+
+<p>The failure taxonomy makes the mechanism easier to see. In MATH-500 one-shot mode, 92 runs ended as <span style="color: #1F5A6A">CODE_REJECTED</span>, 45 reached no parseable result line, 14 produced no usable code or result, and 31 submitted a wrong result. Relay reduced the total wrong-or-failed count from 182 to 55. Among those 55, only five were still interface failures—two with no usable code or result and three with no result line—while 50 were wrong submitted answers.</p>
+
+<p>That shift is valuable even when it does not produce a correct score. A rejected program says little about whether the mathematics was close. A wrong submitted answer is a later-stage failure: the system at least produced executable work and made a commitment that can be inspected. Relay does not eliminate error; it moves many failures past syntax, safety, and submission barriers so the remaining error set is more directly about reasoning or final transformation.</p>
+
+<p>AIME is smaller and less stable, but its categories tell the same story with a different residue. One-shot failures include seven missing-result lines, three rejected programs, and two wrong results. Relay failures include one rejected program, five attempts that produced no usable code or result, two wrong numeric results, and one wrong text result. The strict integer contract makes those labels unusually transparent: <span style="color: #1F5A6A">NO_RESULT_LINE</span> is an interface failure, whereas a submitted integer that the offline verifier rejects is a mathematical or final-transformation failure.</p>
+
+<h3 id="viewer-section-the-compute-tradeoff-depends-on-the-benchmark-and-the-failure-path">The Compute Tradeoff Depends on the Benchmark and the Failure Path</h3>
+
+<figure>
+<img src="/assets/img/posts/reasoning-should-travel-how-relay-traces-help-local-models-go-beyond-repetition/fig-08.png" alt="Faceted log-scale scatter plot comparing one-shot and relay output tokens for each paired problem." width="2641" height="1449" loading="lazy">
+<figcaption><em>Per-problem token pairs show that relay often generates fewer output tokens on MATH-500 but substantially more on difficult AIME failures.</em></figcaption>
+</figure>
+
+<p>The token plot corrects another tempting simplification: more attempts do not automatically mean more generated output. On MATH-500, relay used 1.45 attempts on average but produced 743.7 output tokens per problem, below the one-shot average of 810.5. The paired median tells the same story for problems correct in both modes: 188 relay output tokens versus 308 one-shot tokens. The protocol can stop a short successful attempt early, while the one-shot configuration permits one long generation. MATH-500 relay nevertheless consumed more prompt context—1,706.6 prompt tokens on average versus 756.3—because feedback and prior state must be carried into later attempts.</p>
+
+<p>AIME is different. Relay increased average output from 2,012.4 to 4,086.7 tokens, average attempts from 1.00 to 2.37, and mean elapsed time from 7.4 to 21.4 seconds. Its eight problems that remained wrong in both modes are especially expensive: the median relay output was 12,175 tokens, compared with 3,207.5 in one-shot. By contrast, the four recovered AIME problems used a median of 2,551 relay output tokens versus 1,693.5 one-shot tokens. These observations suggest a practical stopping problem: the hardest unresolved traces can consume most of the available budget without producing a correct commitment.</p>
+
+<p>Output tokens are only one component of inference cost, so they should not be treated as a complete efficiency measure. Prompt tokens, number of model calls, wall-clock time, and local hardware utilization all matter. The present data show a conditional tradeoff: relay can be economical when it terminates quickly or replaces a long one-shot failure, and expensive when a difficult case repeatedly fails to converge.</p>
+
+<iframe class="embed" src="/assets/embeds/reasoning-should-travel-how-relay-traces-help-local-models-go-beyond-repetition/embed-01.html" title="MATH-500 · 500 problems" height="480" loading="lazy"></iframe>
+
+<p>Use the slider above to compare verified accuracy, submission rate, and average attempts from the same completed runs. The charts and slider use observed aggregate values only; they do not interpolate unmeasured conditions.</p>
+
+<p>The most important change is not only the additional correct answers. It is the change in observability. When one-shot fails, the trace usually stops at a broken artifact. When relay fails, the trace often shows a sequence of attempts, each with a verdict, safety diagnosis, stdout, stderr, parsed result status, and final submission state. This makes the experiment feel less like grading a sealed exam and more like reading a lab notebook.</p>
+
+<p>Those gains are meaningful only inside the hardware and model budget that produced them. The next section defines that experimental boundary before turning to the runner itself.</p>
+
+<h2 id="viewer-section-experimental-context-model-hardware-and-budgets">Experimental Context: Model, Hardware, and Budgets</h2>
+
+<p>The repository's <a href="https://github.com/Eashwar-S/Relay_reasoning/blob/main/README.md#environment-configuration">environment template and setup guide</a> configure an Ollama-compatible generation endpoint—an HTTP service that runs the language model locally—and identify the model as <span style="color: #1F5A6A">hf.co/unsloth/Qwen3.8-27B-GGUF:UD-Q3_K_XL</span>. That long tag names a compressed GGUF package of a 27-billion-parameter Qwen model; <span style="color: #1F5A6A">Q3</span> indicates an aggressively quantized representation intended to reduce memory use. The recorded experiment used a single 24 GB RTX 4090-class GPU. Those details define the envelope for the reported measurements: a quantized local model, finite context, finite output budgets, and real wall-clock cost for every additional attempt.</p>
+
+<p>This constraint is part of the research question. A relay that always consumes five full generations would be difficult to justify on local hardware. In the completed MATH-500 run, however, relay mode had five attempts available but averaged 1.45 attempts. Many problems ended immediately; additional inference was concentrated on cases where the first representation, code block, or submission protocol failed. The AIME relay used more work—2.37 attempts on average—which is consistent with its smaller but stricter contest set.</p>
+
+<p>The comparison is between execution protocols, not merely token counts. One-shot mode receives one uninterrupted generation and one execution chance. Relay mode receives smaller bounded attempts plus a controlled feedback channel. The experiment therefore asks whether <strong>structure at inference time</strong> can recover value that would otherwise be lost to an invalid code block, a runtime crash, or an unsubmitted answer.</p>
+
+<p>Because the protocol shapes what can be observed and retried, the runner is part of the method rather than a neutral wrapper around the model.</p>
+
+<h2 id="viewer-section-inside-the-relay-runner">Inside the Relay Runner</h2>
+
+<figure>
+<img src="/assets/img/posts/reasoning-should-travel-how-relay-traces-help-local-models-go-beyond-repetition/fig-09.png" alt="Architecture diagram of the relay reasoning runner and its operational feedback loop." width="1600" height="900" loading="lazy">
+<figcaption><em>The relay runner separates bounded generation, code safety, sandboxed execution, result parsing, and hidden scoring.</em></figcaption>
+</figure>
+
+<p>The relay is not just a prompt trick. It is a small execution system. The core loop lives in <a href="https://github.com/Eashwar-S/Relay_reasoning/blob/main/src/relay_reasoning/qwen_math500_tool_relay_experiment.py">src/relay_reasoning/qwen_math500_tool_relay_experiment.py</a>, the current batch runner for tool-using MATH-500 and AIME experiments. It does the following work:</p>
+
+<ol>
+<li>It builds a prompt for either <span style="color: #1F5A6A">one_shot</span> or <span style="color: #1F5A6A">relay</span>.</li>
+<li>It sends the prompt to the local Ollama generation endpoint.</li>
+<li>It extracts fenced Python code from the model response.</li>
+<li>It runs static safety checks over the Python abstract syntax tree.</li>
+<li>It executes the selected code in an isolated temporary directory.</li>
+<li>It parses stdout for <span style="color: #1F5A6A">RESULT</span> and <span style="color: #1F5A6A">CONFIDENCE</span>.</li>
+<li>It compares the submitted answer to the hidden verifier only after a result is submitted.</li>
+<li>It writes trace artifacts such as model responses, extracted code, execution feedback, graph reports, and final reports. The <a href="https://github.com/Eashwar-S/Relay_reasoning/blob/main/README.md#output-files">README's output-file guide</a> defines these filenames before any individual trace is discussed below.</li>
+<li>In relay mode, if no final answer was submitted, it packages operational feedback for the next attempt.</li>
+</ol>
+
+<p>The important design feature is that the model never receives the hidden verifier judgment while it can still act. The feedback channel is deliberately narrower than the scoring channel. The model can see that its code crashed. It can see that stdout contained <span style="color: #1F5A6A">Solutions: {n: 7}</span>. It can see that no <span style="color: #1F5A6A">RESULT</span> was parsed. It cannot see "correct" or "incorrect" from the answer key until after the run is over, and even then that is written only to offline reports.</p>
+
+<p>The runner itself uses ordinary Python modules for orchestration and reporting. It uses <span style="color: #1F5A6A">argparse</span> for command-line configuration, <span style="color: #1F5A6A">ast</span> for static code inspection, <span style="color: #1F5A6A">html</span> for escaping report content, <span style="color: #1F5A6A">json</span> for structured reports, <span style="color: #1F5A6A">math</span> and <span style="color: #1F5A6A">re</span> for utility parsing, <span style="color: #1F5A6A">subprocess</span> for execution, <span style="color: #1F5A6A">sys</span> to select the current Python interpreter, <span style="color: #1F5A6A">tempfile</span> to create isolated execution directories, <span style="color: #1F5A6A">time</span> for timing, <span style="color: #1F5A6A">collections.defaultdict</span> for internal counting examples, <span style="color: #1F5A6A">pathlib.Path</span> for filesystem paths, and <span style="color: #1F5A6A">typing.Any</span> for annotations. It also uses <span style="color: #1F5A6A">requests</span> to call the Ollama API and <strong>SymPy</strong>, a Python library for exact symbolic algebra, to normalize and compare mathematical answers. The SymPy side includes exact objects and functions such as <span style="color: #1F5A6A">Integer</span>, <span style="color: #1F5A6A">Rational</span>, <span style="color: #1F5A6A">sqrt</span>, <span style="color: #1F5A6A">pi</span>, trigonometric functions, <span style="color: #1F5A6A">simplify</span>, and <span style="color: #1F5A6A">parse_expr</span>.</p>
+
+<p>There are therefore two different kinds of Python in the system. The first is runner Python, which is trusted code written by us. It manages prompts, parsing, sandboxing, reporting, and hidden verification. The second is model-written Python, which is untrusted code emitted by the language model. The runner treats that code cautiously. It extracts it, checks it, executes it with limits, and records only bounded output.</p>
+
+<p>That distinction leads directly to the execution boundary: useful feedback must be preserved without allowing model-written code to inspect the benchmark or the host environment.</p>
+
+<h2 id="viewer-section-a-controlled-python-execution-loop">A Controlled Python Execution Loop</h2>
+
+<p>The sandbox begins before execution. The runner first looks for fenced Python blocks using <span style="color: #1F5A6A">extract_python_blocks</span>. It can handle normal Python fences, and it can also handle an open fence continuation when the model starts a Python block but forgets to close it. If several blocks exist, <span style="color: #1F5A6A">select_executable_code_block</span> scans them from the end and prefers the last safe block. This detail matters because local models often produce a toy block, then a corrected block, then a final block.</p>
+
+<p>After extraction, <span style="color: #1F5A6A">validate_python_code</span> parses the code with <span style="color: #1F5A6A">ast.parse</span>. If parsing fails, the code is rejected before execution. If parsing succeeds, the runner walks the syntax tree and rejects dangerous or out-of-contract constructs. In the <a href="https://github.com/Eashwar-S/Relay_reasoning/blob/main/src/relay_reasoning/qwen_math500_tool_relay_experiment.py">current runner</a>, the model-facing import allowlist is:</p>
+
+<pre><code>collections
+functools
+itertools
+math
+operator</code></pre>
+
+<p>That safety gate blocks names such as:</p>
+
+<pre><code>__import__, compile, delattr, dir, eval, exec, getattr, globals,
+input, locals, open, setattr, vars</code></pre>
+
+<p>It also blocks import roots such as:</p>
+
+<pre><code>builtins, ctypes, ftplib, glob, http, importlib, inspect, multiprocessing,
+os, pathlib, pickle, requests, shutil, socket, subprocess, sys,
+threading, urllib</code></pre>
+
+<p>The purpose is not to make a perfect security boundary. The purpose is to prevent the model-written code from reading files, using the network, spawning processes, introspecting the environment, or escaping into Python internals during a benchmark run. The model is supposed to compute mathematics, not inspect the benchmark directory.</p>
+
+<p>The execution step adds another layer. The runner writes the selected code to a temporary directory with a prefix like <span style="color: #1F5A6A">qwen_model_python_</span>, then calls:</p>
+
+<pre><code>sys.executable -I model_code.py</code></pre>
+
+<p>The <span style="color: #1F5A6A">-I</span> flag starts Python in isolated mode, which reduces ambient influence from user site packages and environment variables. The runner also sets the current working directory to the temporary directory, captures stdout and stderr, uses <span style="color: #1F5A6A">shell=False</span>, and enforces a timeout. In the saved MATH-500 run, the timeout was <span style="color: #1F5A6A">15</span> seconds. Captured stdout and stderr are truncated to bounded lengths before being written into feedback files.</p>
+
+<p>There is one subtle artifact detail. The saved <a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_math500_results/math500_474/relay_python">problem 474 relay trace</a> contains model-written <span style="color: #1F5A6A">sympy</span> imports and marks them safe in its code diagnostics. The <a href="https://github.com/Eashwar-S/Relay_reasoning/blob/main/src/relay_reasoning/qwen_math500_tool_relay_experiment.py">current runner on the main branch</a> now shows a stricter allowlist that does not include <span style="color: #1F5A6A">sympy</span> for model-written code, while trusted runner code still imports SymPy for answer normalization. The saved directory should therefore be read as a historical experimental artifact, not as a claim that it was regenerated under the present allowlist. The conceptual point is unchanged: trusted runner code may use richer libraries, while model-written code passes through a narrower safety gate.</p>
+
+<p>Once the execution boundary is clear, the remaining protocol difference lives in the prompts: one mode demands an immediate commitment, while the other permits bounded continuation.</p>
+
+<h2 id="viewer-section-two-prompt-contracts">Two Prompt Contracts</h2>
+
+<figure>
+<img src="/assets/img/posts/reasoning-should-travel-how-relay-traces-help-local-models-go-beyond-repetition/fig-10.png" alt="Side-by-side comparison of the one-shot and relay prompt contracts." width="1600" height="900" loading="lazy">
+<figcaption><em>One-shot and relay modes share a hidden verifier but allocate execution opportunities differently.</em></figcaption>
+</figure>
+
+<p>The one-shot and relay prompts share a common philosophy: do not solve in free prose, write one executable Python block, preserve exact values, print a final answer in a parseable <span style="color: #1F5A6A">RESULT</span> line, and print <span style="color: #1F5A6A">CONFIDENCE</span> when submitting. The difference is how they treat time.</p>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th><strong>Prompt feature</strong></th><th><strong>`one_shot_python`</strong></th><th><strong>`relay_python`</strong></th></tr>
+</thead>
+<tbody>
+<tr><td>Execution chances</td><td>One Python execution chance.</td><td>Up to `max_attempts`, which was 5 in this run.</td></tr>
+<tr><td>Output budget in the saved run</td><td>`num_predict: 12500`.</td><td>`num_predict: 2500` per attempt.</td></tr>
+<tr><td>Context in the saved example</td><td>`num_ctx: 16384`.</td><td>`num_ctx: 8192`.</td></tr>
+<tr><td>Submission rule</td><td>The code must print `RESULT: &lt;answer&gt;` in the single response.</td><td>Exploratory attempts may omit `RESULT`; the first `RESULT` is final.</td></tr>
+<tr><td>Feedback after failure</td><td>No follow-up attempt.</td><td>Later prompts receive stdout, stderr, safety diagnostics, and compact progress.</td></tr>
+<tr><td>Hidden verifier</td><td>Offline only.</td><td>Offline only.</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>The one-shot prompt says, in effect: this is your only chance, so solve and submit now. The relay prompt says something more procedural: you may explore before final submission, but once you print <span style="color: #1F5A6A">RESULT</span>, the run ends. This creates an explicit distinction between a scratchpad phase and a commitment phase.</p>
+
+<p>For <a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_math500_results/math500_474">MATH-500 problem 474</a>, this distinction is the whole difference. The <a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_math500_results/math500_474/one_shot_python">one-shot run</a> discovered <span style="color: #1F5A6A">Solutions for n: {n: 7}</span>, but crashed before printing a parseable <span style="color: #1F5A6A">RESULT</span>. The <a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_math500_results/math500_474/relay_python">relay run</a> made similar mistakes, but those mistakes became future context. By attempt 5, the model no longer tried to index the SymPy solution object. It printed the answer directly.</p>
+
+<p>Problem 474 makes that distinction concrete because its mathematics is easy to solve by hand while its execution trace exposes several separate system failures.</p>
+
+<h2 id="viewer-section-math-500-problem-474-from-magic-square-to-verified-answer">MATH-500 Problem 474: From Magic Square to Verified Answer</h2>
+
+<p><a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_math500_results/math500_474">MATH-500 problem 474</a> presents a 3 × 3 magic square whose cells contain constants and expressions in <span style="color: #1F5A6A">n</span>. In the benchmark input, the picture is encoded with Asymptote, a vector-graphics language commonly used in mathematical documents; the model must recover the visual grid from that drawing code. A magic square has one rule: every row, every column, and both main diagonals must have the same total. The task is to determine <span style="color: #1F5A6A">n</span>. The grid is:</p>
+
+<pre><code>n + 1       1       n - 1
+3         2n - 9      n
+n - 3     n + 2       2</code></pre>
+
+<h3 id="viewer-section-how-a-person-would-solve-it">How a person would solve it</h3>
+
+<p>A person does not need to derive all eight line sums. The top and middle rows are enough because both must equal the same magic sum. The top row is <span style="color: #1F5A6A">(n + 1) + 1 + (n - 1) = 2n + 1</span>. The middle row is <span style="color: #1F5A6A">3 + (2n - 9) + n = 3n - 6</span>. Setting them equal gives <span style="color: #1F5A6A">2n + 1 = 3n - 6</span>, and therefore <span style="color: #1F5A6A">n = 7</span>.</p>
+
+<figure>
+<img src="/assets/img/posts/reasoning-should-travel-how-relay-traces-help-local-models-go-beyond-repetition/fig-11.png" alt="Diagram of the MATH-500 problem 474 grid and a three-step solution by hand." width="1600" height="900" loading="lazy">
+<figcaption><em>A short human solution compares two required row sums, obtains n = 7, and verifies the complete square.</em></figcaption>
+</figure>
+
+<p>The final human step is verification. Substituting <span style="color: #1F5A6A">n = 7</span> produces the square <span style="color: #1F5A6A">8, 1, 6 / 3, 5, 7 / 4, 9, 2</span>. Every row, column, and diagonal sums to <span style="color: #1F5A6A">15</span>. At that point, the mathematics is finished. The only remaining action is to submit <span style="color: #1F5A6A">7</span>.</p>
+
+<h3 id="viewer-section-what-the-relay-had-to-solve-beyond-the-algebra">What the relay had to solve beyond the algebra</h3>
+
+<p>The model faced three additional interfaces that a person solving on paper can often take for granted. It had to reconstruct the grid from diagram coordinates, express the constraints in executable Python, and print the answer in the runner's exact <span style="color: #1F5A6A">RESULT</span> format. The trace is therefore more than a record of algebra. It shows where representation, execution, verification, and submission separated from one another.</p>
+
+<figure>
+<img src="/assets/img/posts/reasoning-should-travel-how-relay-traces-help-local-models-go-beyond-repetition/fig-12.png" alt="Flow diagram of the five-attempt relay trace for MATH-500 problem 474." width="1600" height="900" loading="lazy">
+<figcaption><em>The answer appears on attempt 2; later attempts verify it and repair the submission path.</em></figcaption>
+</figure>
+
+<p>The saved <a href="https://github.com/Eashwar-S/Relay_reasoning/blob/main/results/qwen_math500_results/math500_474/relay_python/final_report.json">final report</a> records the run's control settings. <span style="color: #1F5A6A">prompt_style: relay</span> selects the multi-attempt contract; <span style="color: #1F5A6A">max_attempts: 5</span> caps the number of model calls; <span style="color: #1F5A6A">num_predict: 2500</span> caps generated tokens per attempt; and <span style="color: #1F5A6A">python_timeout: 15</span> limits each program execution to fifteen seconds. The answer key is hidden from the model, and <span style="color: #1F5A6A">verifier_feedback_to_model: false</span> explicitly records that the correctness judgment was withheld during the run. The report says the answer was submitted on attempt 5 as <span style="color: #1F5A6A">execution_candidate: "7"</span> with <span style="color: #1F5A6A">confidence: 95</span>. Only then did the offline verifier mark it correct.</p>
+
+<iframe class="embed" src="/assets/embeds/reasoning-should-travel-how-relay-traces-help-local-models-go-beyond-repetition/embed-02.html" title="Interactive figure" height="501" loading="lazy"></iframe>
+
+<p>The five attempts unfolded like this:</p>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th><strong>Attempt</strong></th><th><strong>Runner verdict</strong></th><th><strong>What happened</strong></th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>`NO_RESULT_LINE`</td><td>The model wrote safe Python, but it misread the grid orientation and derived inconsistent line sums. The solver found no solution.</td></tr>
+<tr><td>2</td><td>`NO_RESULT_LINE`</td><td>The model reread the diagram coordinates correctly and found `Solutions: {n: 7}`, but it did not emit a final `RESULT`.</td></tr>
+<tr><td>3</td><td>`NO_RESULT_LINE`</td><td>The model verified that all rows, columns, and diagonals evaluate to `15` when `n = 7`, but the code crashed before printing the final answer because it treated a SymPy dictionary like a list.</td></tr>
+<tr><td>4</td><td>`NO_RESULT_LINE`</td><td>The same mathematical result was preserved, and the same submission bug remained.</td></tr>
+<tr><td>5</td><td>`VERIFIED_CORRECT_RESULT`</td><td>The model printed `RESULT: 7` and `CONFIDENCE: 95`; the offline verifier marked it correct.</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>The central mathematical representation, once fixed, was:</p>
+
+<pre><code>Top row:     n + 1,     1,       n - 1
+Middle row:  3,         2n - 9,  n
+Bottom row:  n - 3,     n + 2,   2</code></pre>
+
+<p>From that representation, the sums are:</p>
+
+<pre><code>r0 = 2n + 1
+r1 = 3n - 6
+r2 = 2n + 1
+
+c0 = 2n + 1
+c1 = 3n - 6
+c2 = 2n + 1
+
+d1 = 3n - 6
+d2 = 4n - 13</code></pre>
+
+<p>The equality <span style="color: #1F5A6A">2n + 1 = 3n - 6</span> gives <span style="color: #1F5A6A">n = 7</span>. Substituting <span style="color: #1F5A6A">n = 7</span>, the common sum is <span style="color: #1F5A6A">15</span>:</p>
+
+<pre><code>r0 = r1 = r2 = 15
+c0 = c1 = c2 = 15
+d1 = d2 = 15</code></pre>
+
+<p>The final code did not need a grand derivation. It needed to submit the already-verified answer:</p>
+
+<pre><code>RESULT: 7
+CONFIDENCE: 95</code></pre>
+
+<p>This is exactly why the example is useful. The model did not fail because it could not do the math. It failed twice after doing the math because the result was trapped behind a small interface mistake. In attempt 3 and attempt 4, the stdout already contained the successful verification, but the program then crashed at <span style="color: #1F5A6A">sols[0]</span> because <span style="color: #1F5A6A">solve(eqs, n)</span> had produced a dictionary-like object, <span style="color: #1F5A6A">{n: 7}</span>, rather than a list whose first item could be indexed.</p>
+
+<h2 id="viewer-section-one-shot-failure-and-relay-recovery">One-Shot Failure and Relay Recovery</h2>
+
+<figure>
+<img src="/assets/img/posts/reasoning-should-travel-how-relay-traces-help-local-models-go-beyond-repetition/fig-13.png" alt="Side-by-side comparison of one-shot and relay Python on MATH-500 problem 474." width="1600" height="900" loading="lazy">
+<figcaption><em>One shot discovers n = 7 but crashes; relay preserves the candidate and repairs the blocking interface error.</em></figcaption>
+</figure>
+
+<p>The <a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_math500_results/math500_474/one_shot_python">one-shot trace</a> is almost painful because it is so close to success. The model response correctly recognizes that the Asymptote drawing—the vector description of the problem's diagram—creates a 3 by 3 grid, not a 4 by 4 grid. It maps the nine labels into rows and columns, builds row sums, column sums, and diagonal sums, then calls SymPy's solver. The execution feedback contains:</p>
+
+<pre><code>Solutions for n: {n: 7}</code></pre>
+
+<p>But then the program crashes:</p>
+
+<pre><code>KeyError: 0</code></pre>
+
+<p>The crash happens because the model tries to read <span style="color: #1F5A6A">solutions[0]</span>. The returned object behaves like a mapping from the symbol <span style="color: #1F5A6A">n</span> to the value <span style="color: #1F5A6A">7</span>, not like a list. Because the crash occurs before <span style="color: #1F5A6A">print(f"RESULT: {n_val}")</span>, the runner cannot parse a submitted answer. The final one-shot report therefore says <span style="color: #1F5A6A">NO_RESULT_LINE</span>, <span style="color: #1F5A6A">answer_submitted: false</span>, and <span style="color: #1F5A6A">solved: false</span>.</p>
+
+<p>The relay trace has a different rhythm. Attempt 1 makes a representation error. It reads the grid in a way that produces incompatible equations and <span style="color: #1F5A6A">Solutions: []</span>. This is useful negative evidence. It says the model should not trust that coordinate interpretation. Attempt 2 repairs the coordinate interpretation and prints a coherent system with <span style="color: #1F5A6A">Solutions: {n: 7}</span>. That is useful positive evidence. Attempts 3 and 4 preserve the candidate and verify the magic sum, but keep crashing on the same <span style="color: #1F5A6A">sols[0]</span> issue. Attempt 5 finally stops trying to be clever about the solver return value and prints:</p>
+
+<pre><code>RESULT: 7
+CONFIDENCE: 95</code></pre>
+
+<p>The relay is therefore not doing mystical reflection. It is carrying concrete artifacts:</p>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th><strong>Carried artifact</strong></th><th><strong>Example from the trace</strong></th><th><strong>Why it matters</strong></th></tr>
+</thead>
+<tbody>
+<tr><td>Previous verdict</td><td>`NO_RESULT_LINE`</td><td>Tells the next attempt that no answer was accepted.</td></tr>
+<tr><td>Code safety result</td><td>`safe: true`</td><td>Separates unsafe-code failures from math failures.</td></tr>
+<tr><td>stdout</td><td>`Solutions: {n: 7}`</td><td>Preserves useful mathematical evidence.</td></tr>
+<tr><td>stderr</td><td>`KeyError: 0`</td><td>Identifies the programming bug blocking submission.</td></tr>
+<tr><td>Parsed result</td><td>`UNKNOWN` until attempt 5</td><td>Makes clear that the runner did not see a final answer.</td></tr>
+<tr><td>Parsed confidence</td><td>`UNKNOWN` until attempt 5</td><td>Makes clear that no final confidence was submitted.</td></tr>
+<tr><td>Hidden verifier</td><td>not included in progress</td><td>Prevents answer-key leakage.</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>This is the core insight that the relay carries out slowly. The model first needs a faithful representation of the diagram. Then it needs equations. Then it needs a candidate. Then it needs substitution checks. Then it needs a final protocol-compliant answer. In a single-shot run, all of those have to succeed in one uninterrupted completion. In a relay run, each layer can leave evidence for the next layer.</p>
+
+<p>The AIME trace tests the same control idea on a different failure mode: numerical magnitude and formatting replace diagram interpretation as the main sources of friction.</p>
+
+<h2 id="viewer-section-aime-problem-6-recovering-from-a-numerical-dead-end">AIME Problem 6: Recovering from a Numerical Dead End</h2>
+
+<figure>
+<img src="/assets/img/posts/reasoning-should-travel-how-relay-traces-help-local-models-go-beyond-repetition/fig-14.png" alt="One-shot and relay trace comparison for AIME problem 6." width="1600" height="900" loading="lazy">
+<figcaption><em>Relay replaces an unstable numerical path with an exact Vieta-based shortcut and submits 441.</em></figcaption>
+</figure>
+
+<p>The AIME result that best complements the MATH-500 magic-square trace is <a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_aime_results/aime26_06">AIME 2026 problem 6</a>. The directory name <span style="color: #1F5A6A">aime26_06</span> encodes the competition year and problem number; beneath it, the repository stores separate <a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_aime_results/aime26_06/one_shot_python">one-shot</a> and <a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_aime_results/aime26_06/relay_python">relay</a> traces. The problem asks:</p>
+
+<pre><code>A real number x satisfies (x^(log_2026 x))^(1/20) = 26x.
+What is the number of positive divisors of the product of all possible
+positive values of x?</code></pre>
+
+<p>This is a compact contest problem, but it is not merely computational. It requires the solver to choose the right change of variables, preserve the domain of positive real solutions, use a root-sum identity, factor an integer, and submit a single integer. That makes it a good AIME companion to the MATH-500 diagram problem. The MATH-500 case tested whether the model could convert a picture into equations. This AIME case tests whether the model can convert an exponential-logarithmic equation into a finite arithmetic answer without getting lost in numerical scale.</p>
+
+<p>The one-shot run is revealing because it produced useful evidence and still failed the benchmark contract. Its saved <a href="https://github.com/Eashwar-S/Relay_reasoning/blob/main/results/qwen_aime_results/aime26_06/one_shot_python/attempt_01_execution_feedback.txt">execution feedback</a> included:</p>
+
+<pre><code>2026 factors: {2: 1, 1013: 1}
+Number of divisors: 9261
+t1 = -0.419... t2 = 20.419...
+Check x1: True
+OverflowError: Numerical result out of range
+parsed_result: UNKNOWN</code></pre>
+
+<p>There are two separate issues hiding in that trace. First, the program crashed while trying to numerically check the larger value of <span style="color: #1F5A6A">x</span>, so it never reached a parseable <span style="color: #1F5A6A">RESULT</span> line. The answer was therefore not submitted, and the hidden verifier was not checked. Second, the printed divisor count <span style="color: #1F5A6A">9261</span> was not the right final answer for the product. The code had correctly factored <span style="color: #1F5A6A">2026</span> as <span style="color: #1F5A6A">{2: 1, 1013: 1}</span>, but it still drifted into an inconsistent divisor calculation. This is exactly the kind of failure that is easy to miss if we only look at a model's prose. The trace shows both the mathematical direction and the point where the computation became unreliable.</p>
+
+<p>The relay run failed differently on its first attempt. It did not provide a fenced Python block at all. In a one-shot benchmark, that kind of formatting failure would end the run. In relay mode, it became operational feedback saved in the <a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_aime_results/aime26_06/relay_python">problem 6 relay directory</a>:</p>
+
+<pre><code>no fenced Python code block was found;
+next response must start with a fenced Python code block</code></pre>
+
+<p>The second relay attempt then used the feedback channel correctly. It produced executable code, rederived the problem from first principles, and submitted:</p>
+
+<pre><code>2026 = 2026
+Factorization of 2026: {2: 1, 1013: 1}
+Is 1013 prime? True
+Number of divisors of 2026^20: 441
+RESULT: 441
+CONFIDENCE: 95</code></pre>
+
+<p>The mathematical spine of the solution is short once the representation is right. Let:</p>
+
+<pre><code>t = log_2026(x), so x = 2026^t</code></pre>
+
+<p>The original equation becomes:</p>
+
+<pre><code>x^(t/20) = 26x
+x^(t/20 - 1) = 26</code></pre>
+
+<p>Taking logarithms base <span style="color: #1F5A6A">2026</span> gives:</p>
+
+<pre><code>(t/20 - 1)t = log_2026(26)
+t^2 - 20t - 20 log_2026(26) = 0</code></pre>
+
+<p>The two possible positive values of <span style="color: #1F5A6A">x</span> correspond to the two real roots of this quadratic in <span style="color: #1F5A6A">t</span>. The product of the two <span style="color: #1F5A6A">x</span> values is:</p>
+
+<pre><code>2026^(t1) * 2026^(t2) = 2026^(t1 + t2)</code></pre>
+
+<p>By Vieta's formula, <span style="color: #1F5A6A">t1 + t2 = 20</span>, so the product is:</p>
+
+<pre><code>2026^20</code></pre>
+
+<p>Since:</p>
+
+<pre><code>2026 = 2 * 1013</code></pre>
+
+<p>the product factors as:</p>
+
+<pre><code>2026^20 = 2^20 * 1013^20</code></pre>
+
+<p>The number of positive divisors is therefore:</p>
+
+<pre><code>(20 + 1)(20 + 1) = 441</code></pre>
+
+<p>This AIME trace is a cleaner version of the human reasoning story. A person solving the problem might first try to evaluate the equation numerically, notice that the numbers become enormous, step back, introduce <span style="color: #1F5A6A">t = log_2026(x)</span>, and then recognize the root-sum shortcut. Relay Python creates a mechanical version of that rhythm. It does not ask the hidden answer key for help. It only carries forward what the system is allowed to know: the previous attempt did not submit, the code shape was invalid or valid, the stdout contained certain facts, the stderr contained certain failures, and the final answer was not yet parseable.</p>
+
+<p>That is why the AIME result matters. The improvement from 18 correct to 21 correct is not just a scoreboard bump. It is evidence that a small local reasoning system can sometimes recover from the ordinary frictions of mathematical work: a missing code fence, a crashed numerical check, a wrong intermediate divisor count, or a submission line that never arrives. The regression on <a href="https://github.com/Eashwar-S/Relay_reasoning/tree/main/results/qwen_aime_results/aime26_16">AIME 2026 problem 16</a> is equally important. It shows that the relay is a procedure, not a guarantee. A procedure can make better use of evidence, but it can also commit to a worse path if the evidence is interpreted poorly.</p>
+
+<p>Together, the two examples reveal four recurring design principles. They begin with representation, continue through execution and feedback, and end with an explicit commitment.</p>
+
+<h2 id="viewer-section-representation-comes-before-computation">Representation Comes Before Computation</h2>
+
+<p>Mathematical reasoning begins before any equation is solved. The first act is translation. Here, the diagram was written in Asymptote, which places labels at coordinates like <span style="color: #1F5A6A">(.5, .5)</span>, <span style="color: #1F5A6A">(1.5, 2.5)</span>, and <span style="color: #1F5A6A">(2.5, 1.5)</span>. The model had to infer that <span style="color: #1F5A6A">y = 2.5</span> is the top row, <span style="color: #1F5A6A">y = 1.5</span> is the middle row, and <span style="color: #1F5A6A">y = .5</span> is the bottom row.</p>
+
+<p>Attempt 1 got this wrong. It assembled a grid that did not correspond to the picture, so the equations contradicted one another. That is an important kind of failure because the solver behaved correctly on a bad model of the world. The Python code computed line sums, compared them, and found no solution. The failure was not arithmetic. It was representational.</p>
+
+<p>This is a recurring pattern in LLM reasoning. A model can be fluent at symbolic manipulation while still losing the problem at the boundary between text, diagram, notation, and code. Benchmarks like MATH were designed partly because high school competition problems stress this kind of flexible translation, not merely computation (Hendrycks et al., 2021). In this trace, the diagram-to-grid conversion was the real bottleneck.</p>
+
+<h2 id="viewer-section-execution-turns-assumptions-into-evidence">Execution Turns Assumptions into Evidence</h2>
+
+<p>Once the model corrected the grid in attempt 2, the interpreter became a microscope. It printed each row sum, each column sum, each diagonal sum, and the candidate solution:</p>
+
+<pre><code>r0 = 2*n + 1
+r1 = 3*n - 6
+r2 = 2*n + 1
+c0 = 2*n + 1
+c1 = 3*n - 6
+c2 = 2*n + 1
+d1 = 3*n - 6
+d2 = 4*n - 13
+Solutions: {n: 7}</code></pre>
+
+<p>This is the Program-aided Language Models idea in miniature. PAL argues that the language model should handle decomposition while a symbolic runtime handles execution (Gao et al., 2022). The split is powerful because the runtime has no patience for vibes. Either the equations line up or they do not. Either the code runs or it crashes. Either the output contains a parseable answer or it does not.</p>
+
+<p>Toolformer approaches tool use from a different direction, showing that models can learn when and how to call external tools through self-supervised training signals (Schick et al., 2023). The MATH-500 relay is simpler than Toolformer as a learning method, but it lives in the same design space: the model's tokens are not the whole computation. Some of the work is moved into a tool, and the tool's output becomes evidence for the next step.</p>
+
+<h2 id="viewer-section-feedback-must-lead-to-a-different-action">Feedback Must Lead to a Different Action</h2>
+
+<figure>
+<img src="/assets/img/posts/reasoning-should-travel-how-relay-traces-help-local-models-go-beyond-repetition/fig-15.gif" alt="Animation showing model code, stdout and stderr, the next repair, and the final parseable result." loading="lazy">
+<figcaption>Runtime evidence becomes a precise repair instruction without exposing the hidden answer key.</figcaption>
+</figure>
+
+<p>Attempt 2 had the answer, but the runner did not accept it because there was no final <span style="color: #1F5A6A">RESULT</span> line. Attempts 3 and 4 then showed a second class of failure. The model verified the answer but tried to print it through the wrong data access pattern:</p>
+
+<pre><code>KeyError: 0</code></pre>
+
+<p>This is not a math failure. It is a protocol and programming failure. The code already showed that <span style="color: #1F5A6A">n = 7</span> makes every row, column, and diagonal equal to <span style="color: #1F5A6A">15</span>. But because the runner treats the first parseable <span style="color: #1F5A6A">RESULT</span> as the final answer submission, stdout that merely contains useful evidence is not enough. The system needs a clean final line.</p>
+
+<p>This is where iterative feedback matters. ReAct frames reasoning and acting as interleaved: reasoning updates the plan, actions interact with an environment, and observations shape later moves (Yao et al., 2022). Self-Refine similarly studies how models can improve outputs over multiple rounds of feedback and revision without new training (Madaan et al., 2023). In this MATH-500 trace, the feedback is not a natural-language critique from the model itself. It is operational feedback from the runtime. The model sees the stdout and stderr. It can then repair the next attempt.</p>
+
+<p>The distinction matters because not all feedback should be allowed. If the hidden verifier says "correct" or "incorrect" and that signal reaches the model during the same benchmark run, the evaluation leaks. This run avoids that. The progress handed to later attempts contains safety and execution information, such as <span style="color: #1F5A6A">exit_code</span>, <span style="color: #1F5A6A">stdout</span>, and <span style="color: #1F5A6A">stderr</span>, but the hidden correctness check remains offline. The model can learn from its own program's behavior, but it cannot ask the answer key whether it is right.</p>
+
+<h2 id="viewer-section-submission-is-a-commitment">Submission Is a Commitment</h2>
+
+<p>A reasoning trace can contain many candidates, but an evaluation needs one answer. This is why the runner's policy is useful:</p>
+
+<pre><code>answer_submission_policy: first_result_is_final
+verifier_feedback_to_model: false</code></pre>
+
+<p>The policy separates exploration from commitment. Before <span style="color: #1F5A6A">RESULT</span>, the model may run exploratory code and inspect operational feedback. After <span style="color: #1F5A6A">RESULT</span>, the run ends. That makes the setup stricter than an interactive tutor and cleaner than a chat transcript where the model can revise an answer after seeing whether it was right.</p>
+
+<p>This resembles verifier-based evaluation in spirit, although the verifier here is used only for offline scoring. Cobbe et al. (2021) studied trained verifiers for math word problems, where many candidate solutions are generated and a verifier ranks them. In this local benchmark, there is no trained verifier selecting among candidates for the model. Instead, the hidden answer key audits the final submitted result. The important methodological point is the same: generation and verification should be conceptually separated.</p>
+
+<h2 id="viewer-section-five-layers-of-a-reliable-reasoning-trace">Five Layers of a Reliable Reasoning Trace</h2>
+
+<p>The trace can be decomposed into five smaller concepts.</p>
+
+<p>First, the model must parse. It reads a problem statement, including diagram code, and maps it into objects. In this case, those objects are cells in a grid.</p>
+
+<p>Second, it must formalize. It turns "magic square" into equality constraints across rows, columns, and diagonals.</p>
+
+<p>Third, it must compute. It uses symbolic algebra to solve those constraints.</p>
+
+<p>Fourth, it must verify. It substitutes the candidate answer back into the original constraints and checks that every required equality holds.</p>
+
+<p>Fifth, it must submit. It emits the answer in the exact protocol expected by the runner.</p>
+
+<p>The attempt history shows each layer separately. Attempt 1 failed at parsing. Attempt 2 succeeded at parsing, formalization, and computation, but failed at submission. Attempts 3 and 4 succeeded at verification, but failed at runtime robustness. Attempt 5 finally aligned all layers.</p>
+
+<p>That is the practical lesson: "the model reasoned" is too vague. A better question is which layer succeeded and which layer failed. Did it misunderstand the input? Did it write the wrong equations? Did it compute incorrectly? Did it verify too weakly? Did it fail to present the answer? Once those layers are separated, debugging becomes much more humane.</p>
+
+<h2 id="viewer-section-what-aime-adds-to-the-story">What AIME Adds to the Story</h2>
+
+<p>AIME-style tasks raise the stakes because the final answer is an integer, and the benchmark should not reward vague symbolic residue or accidental formatting. The completed AIME run confirms that this strictness is useful. In one-shot mode, the model solved 18 of 30 problems, submitted only 20 answers, and left 7 runs without a parseable result line. In relay mode, the model solved 21 of 30, submitted 24 answers, and converted four one-shot non-submissions into verified correct results.</p>
+
+<p>The important point is not that every retry is good. The important point is that the benchmark becomes more diagnostic. A one-shot failure can collapse together many causes: misunderstood problem, invalid code, runtime error, missing <span style="color: #1F5A6A">RESULT</span>, wrong arithmetic, or bad final formatting. A relay trace separates those causes. It lets us say, "the model solved the equations but mishandled the answer object," or "the model found a product structure but crashed during a numerical check," instead of merely saying, "the model got it wrong."</p>
+
+<p>That separation is especially valuable for AIME because the answer contract is simple. The final result should be an integer, so failures are less likely to be hidden inside symbolic equivalence debates. If a run prints no result, the interface failed. If a run prints an integer and the offline verifier marks it wrong, the mathematics or the final transformation failed. If relay improves a case, the trace shows what evidence carried forward. If relay regresses, the trace shows where the repair loop became a detour.</p>
+
+<p>Tree of Thoughts makes a related argument at a larger scale: some problems require exploration, lookahead, and backtracking rather than a single left-to-right generation (Yao et al., 2023). The relay trace is not a full tree search, but it has a similar flavor. The model explores a representation, observes that it fails, repairs the representation, observes a candidate, then repairs the final output path. The path is linear, but the control idea is broader: reasoning improves when the system can externalize intermediate states and evaluate them before committing.</p>
+
+<h2 id="viewer-section-relationship-to-prior-work">Relationship to Prior Work</h2>
+
+<p>Relay reasoning belongs to a family of methods that expose, test, or revise intermediate work, but its control contract is distinct.</p>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th><strong>Approach</strong></th><th><strong>What is carried forward</strong></th><th><strong>How relay reasoning is similar</strong></th><th><strong>How relay reasoning differs</strong></th></tr>
+</thead>
+<tbody>
+<tr><td>Chain-of-thought prompting (Wei et al., 2022)</td><td>A single textual derivation</td><td>Both make intermediate structure available</td><td>A relay is multi-attempt and may carry executable observations rather than one uninterrupted prose trace</td></tr>
+<tr><td>Program-aided language models (Gao et al., 2022)</td><td>Generated programs and their computed results</td><td>Both delegate exact operations to a runtime</td><td>Relay adds bounded retries, operational handoffs, and an explicit final-answer contract</td></tr>
+<tr><td>ReAct (Yao et al., 2022)</td><td>Interleaved reasoning, action, and observation</td><td>Both allow environment feedback to change the next step</td><td>The tested relay narrows feedback to execution state and hides answer-key correctness during the run</td></tr>
+<tr><td>Self-Refine (Madaan et al., 2023) and Reflexion (Shinn et al., 2023)</td><td>Critique or verbal memory derived from prior attempts</td><td>All use iterative improvement without changing model weights</td><td>Relay feedback can be non-linguistic and externally produced: exit codes, parser state, stdout, stderr, and safety diagnostics</td></tr>
+<tr><td>Tree of Thoughts (Yao et al., 2023)</td><td>Multiple branches with evaluation and possible backtracking</td><td>Both reject the assumption that one left-to-right generation is enough</td><td>The current relay is a linear handoff, not a tree search; it prioritizes continuity and economy over broad branching</td></tr>
+<tr><td>Multi-agent debate (Du et al., 2023)</td><td>Multiple independent proposals and critiques</td><td>Both distribute reasoning across calls or agents</td><td>Debate spends compute on simultaneous alternatives; a relay assigns the next agent the frontier created by the previous one</td></tr>
+<tr><td>Human cumulative culture and stigmergy</td><td>Socially transmitted practices or persistent environmental cues</td><td>All let later actors begin from externally available state</td><td>Human and biological systems are open-ended and embodied; the relay here is engineered, typed, benchmarked, and governed by a hidden-verifier boundary</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>The last distinction is the one worth protecting. Calling every iterative loop a relay would make the term meaningless. In this experiment, a relay has four defining features: a bounded attempt has a clear local task; tested state is transferred forward; the next attempt is expected to extend rather than reenact the trace; and a separate commitment rule decides when exploration ends.</p>
+
+<h2 id="viewer-section-reasoning-should-travel">Reasoning Should Travel</h2>
+
+<p>The magic square example is small, and the AIME logarithm example is compact, but together they capture a larger idea. Reasoning is not just producing a beautiful explanation. Reasoning is maintaining a faithful representation, using tools to test that representation, listening to failures without leaking the answer, and committing only after the result has survived checks.</p>
+
+<p>In MATH-500 problem 474, the final answer was <span style="color: #1F5A6A">7</span>. In AIME problem 6, the final answer was <span style="color: #1F5A6A">441</span>. The deeper result is the trace between the prompt and those integers. It shows that we should evaluate reasoning systems not only by whether they eventually land on the right number, but by whether their process gives us handles: where the problem was parsed, where the equations were formed, where the code was executed, where the answer was verified, and where the final submission became irreversible.</p>
+
+<p>That is the shape of reasoning I want more benchmarks to expose: not a polished monologue, and not a pile of independent restarts, but a controlled sequence in which evidence survives, errors become useful, and new compute begins at the frontier. Reasoning should travel.</p>
+
+<h2 id="viewer-section-references">References</h2>
+
+<ol>
+<li>Cobbe, K., Kosaraju, V., Bavarian, M., Chen, M., Jun, H., Kaiser, L., Plappert, M., Tworek, J., Hilton, J., Nakano, R., Hesse, C., &amp; Schulman, J. (2021). <em>Training verifiers to solve math word problems</em>. arXiv. <a href="https://doi.org/10.48550/arXiv.2110.14168">https://doi.org/10.48550/arXiv.2110.14168</a></li>
+<li>Couzin, I. D. (2009). Collective cognition in animal groups. <em>Trends in Cognitive Sciences, 13</em>(1), 36–43. <a href="https://doi.org/10.1016/j.tics.2008.10.002">https://doi.org/10.1016/j.tics.2008.10.002</a></li>
+<li>Dean, L. G., Kendal, R. L., Schapiro, S. J., Thierry, B., &amp; Laland, K. N. (2012). Identification of the social and cognitive processes underlying human cumulative culture. <em>Science, 335</em>(6072), 1114–1118. <a href="https://doi.org/10.1126/science.1213969">https://doi.org/10.1126/science.1213969</a></li>
+<li>Du, Y., Li, S., Torralba, A., Tenenbaum, J. B., &amp; Mordatch, I. (2023). <em>Improving factuality and reasoning in language models through multiagent debate</em>. arXiv. <a href="https://doi.org/10.48550/arXiv.2305.14325">https://doi.org/10.48550/arXiv.2305.14325</a></li>
+<li>Gao, L., Madaan, A., Zhou, S., Alon, U., Liu, P., Yang, Y., Callan, J., &amp; Neubig, G. (2022). <em>PAL: Program-aided language models</em>. arXiv. <a href="https://doi.org/10.48550/arXiv.2211.10435">https://doi.org/10.48550/arXiv.2211.10435</a></li>
+<li>Hendrycks, D., Burns, C., Kadavath, S., Arora, A., Basart, S., Tang, E., Song, D., &amp; Steinhardt, J. (2021). Measuring mathematical problem solving with the MATH dataset. <em>NeurIPS Datasets and Benchmarks</em>. <a href="https://github.com/hendrycks/math">https://github.com/hendrycks/math</a></li>
+<li>Madaan, A., Tandon, N., Gupta, P., Hallinan, S., Gao, L., Wiegreffe, S., Alon, U., Dziri, N., Prabhumoye, S., Yang, Y., Gupta, S., Majumder, B. P., Hermann, K. M., Welleck, S., Yazdanbakhsh, A., &amp; Clark, P. (2023). <em>Self-Refine: Iterative refinement with self-feedback</em>. arXiv. <a href="https://doi.org/10.48550/arXiv.2303.17651">https://doi.org/10.48550/arXiv.2303.17651</a></li>
+<li>Mercier, H., &amp; Sperber, D. (2011). Why do humans reason? Arguments for an argumentative theory. <em>Behavioral and Brain Sciences, 34</em>(2), 57–74. <a href="https://doi.org/10.1017/S0140525X10000968">https://doi.org/10.1017/S0140525X10000968</a></li>
+<li>Schick, T., Dwivedi-Yu, J., Dessi, R., Raileanu, R., Lomeli, M., Zettlemoyer, L., Cancedda, N., &amp; Scialom, T. (2023). <em>Toolformer: Language models can teach themselves to use tools</em>. arXiv. <a href="https://doi.org/10.48550/arXiv.2302.04761">https://doi.org/10.48550/arXiv.2302.04761</a></li>
+<li>Shinn, N., Cassano, F., Berman, E., Gopinath, A., Narasimhan, K., &amp; Yao, S. (2023). Reflexion: Language agents with verbal reinforcement learning. <em>Advances in Neural Information Processing Systems, 36</em>. <a href="https://arxiv.org/abs/2303.11366">https://arxiv.org/abs/2303.11366</a></li>
+<li>Theraulaz, G., &amp; Bonabeau, E. (1999). A brief history of stigmergy. <em>Artificial Life, 5</em>(2), 97–116. <a href="https://doi.org/10.1162/106454699568700">https://doi.org/10.1162/106454699568700</a></li>
+<li>Wei, J., Wang, X., Schuurmans, D., Bosma, M., Ichter, B., Xia, F., Chi, E. H., Le, Q. V., &amp; Zhou, D. (2022). <em>Chain-of-thought prompting elicits reasoning in large language models</em>. arXiv. <a href="https://doi.org/10.48550/arXiv.2201.11903">https://doi.org/10.48550/arXiv.2201.11903</a></li>
+<li>Yao, S., Yu, D., Zhao, J., Shafran, I., Griffiths, T. L., Cao, Y., &amp; Narasimhan, K. (2023). <em>Tree of thoughts: Deliberate problem solving with large language models</em>. arXiv. <a href="https://doi.org/10.48550/arXiv.2305.10601">https://doi.org/10.48550/arXiv.2305.10601</a></li>
+<li>Yao, S., Zhao, J., Yu, D., Du, N., Shafran, I., Narasimhan, K., &amp; Cao, Y. (2022). <em>ReAct: Synergizing reasoning and acting in language models</em>. arXiv. <a href="https://doi.org/10.48550/arXiv.2210.03629">https://doi.org/10.48550/arXiv.2210.03629</a></li>
+</ol>

@@ -1,0 +1,60 @@
+---
+layout: default
+---
+<article class="post">
+
+<a class="back" href="{{ '/#writing' | relative_url }}">&larr; All writing</a>
+
+<header>
+<div class="post-meta"><time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%b %-d, %Y" }}</time> &middot; {% if page.minutes_to_read %}{{ page.minutes_to_read }}{% else %}{{ content | strip_html | number_of_words | divided_by: 200 | plus: 1 }}{% endif %} min read{% if page.kind %} &middot; {{ page.kind }}{% endif %}</div>
+<h1>{{ page.title }}</h1>
+{% if page.description %}{% unless page.dek == false %}<p class="dek">{{ page.description }}</p>{% endunless %}{% endif %}
+</header>
+
+<div class="share">
+<div class="share-label">Share this post</div>
+<div class="share-buttons">
+<button type="button" class="btn btn-primary" data-copy="{{ page.url | absolute_url }}" data-done="Link copied">Copy link</button>
+<a class="btn" href="https://x.com/intent/post?url={{ page.url | absolute_url | url_encode }}&amp;text={{ page.title | url_encode }}">X</a>
+<a class="btn" href="https://www.linkedin.com/sharing/share-offsite/?url={{ page.url | absolute_url | url_encode }}">LinkedIn</a>
+<a class="btn" href="mailto:?subject={{ page.title | url_encode | replace: '+', '%20' }}&amp;body={{ page.url | absolute_url | url_encode }}">Email</a>
+</div>
+</div>
+
+{% if page.key_points %}
+<aside class="box">
+<div class="box-label">In short</div>
+<ul>
+{% for point in page.key_points %}<li>{{ point }}</li>
+{% endfor %}</ul>
+{% if page.resources %}
+<div class="linkrow">
+{% for item in page.resources %}<a href="{{ item.url }}">{{ item.label }}</a>{% unless forloop.last %}<span class="sep" aria-hidden="true">/</span>{% endunless %}
+{% endfor %}</div>
+{% endif %}
+</aside>
+{% endif %}
+
+<div class="post-body">
+{{ content }}
+</div>
+
+{% if page.cite %}
+<aside class="box outline">
+<div class="box-label">Cite this</div>
+<p>{{ page.cite }}</p>
+<button type="button" class="btn" data-copy="{{ page.cite | escape }}" data-done="Citation copied">Copy citation</button>
+</aside>
+{% endif %}
+
+<nav class="post-nav" aria-label="More posts">
+{% if page.previous %}<a href="{{ page.previous.url | relative_url }}"><span>&larr; Older</span><strong>{{ page.previous.title }}</strong></a>{% endif %}
+{% if page.next %}<a class="next" href="{{ page.next.url | relative_url }}"><span>Newer &rarr;</span><strong>{{ page.next.title }}</strong></a>{% endif %}
+</nav>
+
+</article>
+
+<script>
+  window.MathJax = { tex: { tags: 'ams' } };
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>

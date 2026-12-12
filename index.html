@@ -1,0 +1,233 @@
+---
+layout: default
+---
+
+<!-- ========== INTRO ========== -->
+<section class="hero">
+<div class="hero-text">
+<p class="eyebrow">Autonomous systems · Multi-agent planning · Optimization</p>
+<h1>Eashwar Sathyamurthy</h1>
+<p class="lead">I build planning and coordination systems for fleets of robots. I finished my PhD in Mechanical Engineering at the University of Maryland in 2026, advised by <a href="https://user.eng.umd.edu/~jwh2/jwh2.html">Jeffrey Herrmann</a> and <a href="https://enme.umd.edu/clark/faculty/507/Shapour-Azarm">Shapour Azarm</a>.</p>
+<p>My research is on routing battery-powered drone fleets: plans that respect limited battery, recharging stops and vehicle failures, and that re-plan when something breaks. My dissertation added graph neural network forecasts of icy roads, so drones can re-route in real time.</p>
+<p>From 2024 to 2026 I worked on perception and system design for UMD's Crossfire wildfire-drone team, connecting camera detections and vision-language models to autonomous flight planning.</p>
+<div class="status"><span><strong>Open to roles.</strong> Postdoc or research-focused industry work in autonomous systems, fleet optimization and multi-modal perception.</span></div>
+<div class="linkrow">
+<a href="mailto:eashwar.sathyamurthy@gmail.com">Email</a><span class="sep" aria-hidden="true">/</span>
+<a href="{{ site.cv_url }}">CV</a><span class="sep" aria-hidden="true">/</span>
+<a href="https://scholar.google.com/citations?user=mjWewSIAAAAJ&amp;hl=en">Google Scholar</a><span class="sep" aria-hidden="true">/</span>
+<a href="https://github.com/Eashwar-S">GitHub</a><span class="sep" aria-hidden="true">/</span>
+<a href="https://www.linkedin.com/in/eashwar-sathyamurthy/">LinkedIn</a><span class="sep" aria-hidden="true">/</span>
+<a href="https://x.com/Eashwarspeaks">X</a><span class="sep" aria-hidden="true">/</span>
+<a href="https://orcid.org/0000-0002-1784-7043">ORCID</a>
+</div>
+</div>
+<div class="photo">
+<!-- To add your photo: save it as assets/img/profile.jpg, delete the placeholder line, and remove the comment marks around the img line. -->
+<div class="placeholder" aria-hidden="true">ES</div>
+<!-- <img src="{{ '/assets/img/profile.jpg' | relative_url }}" alt="Eashwar Sathyamurthy"> -->
+</div>
+</section>
+
+<!-- ========== NEWS ==========  Newest first. Copy one <li> block to add an item. -->
+<section class="section" id="news">
+<h2>News</h2>
+<ul class="rows">
+<li class="row"><div class="when">Oct 2026</div><div class="row-body">Spotlight talk at the IROS 2026 Workshop on Insect-Scale Autonomy in Pittsburgh: <a href="{{ '/post/how-many-bits-does-a-swarm-need/' | relative_url }}">How Many Bits Does a Swarm Need?</a></div></li>
+<li class="row"><div class="when">Sep 2026</div><div class="row-body">Built <a href="https://devpost.com/software/aislepilot">AislePilot</a>, a warehouse fleet dashboard an AI agent can operate, for The WebMCP Challenge.</div></li>
+<li class="row"><div class="when">May 2026</div><div class="row-body">Finished my PhD in Mechanical Engineering at the University of Maryland.</div></li>
+<li class="row"><div class="when">Jan 2026</div><div class="row-body">UMD Crossfire's multi-drone wildfire detection and response system was <a href="https://spectrum.ieee.org/wildfire-drones">featured in IEEE Spectrum</a>.</div></li>
+<li class="row"><div class="when">Dec 2025</div><div class="row-body">Built an <a href="https://www.kaggle.com/competitions/gemini-3/writeups/summarizer">overnight inbox copilot</a> for the Gemini 3 Pro contest on Kaggle.</div></li>
+</ul>
+</section>
+
+<!-- ========== RESEARCH ==========  Newest first. Copy one <article> block to add a paper.
+     Add the word "highlight" after "pub" to give a paper the tinted background. -->
+<section class="section" id="research">
+<h2>Research</h2>
+<p class="section-intro">I work on energy- and risk-aware routing for autonomous vehicle fleets, mixing combinatorial optimization, metaheuristics, auctions and learned forecasts. Start with the highlighted papers.</p>
+<div class="pubs">
+
+<article class="pub highlight">
+<div class="year">2026</div>
+<div class="pub-body">
+<a class="pub-title" href="{{ '/post/how-many-bits-does-a-swarm-need/' | relative_url }}">How Many Bits Does a Swarm Need? Adaptive-Precision Task Allocation for Resource-Constrained Robots</a>
+<div><span class="me">Eashwar Sathyamurthy</span></div>
+<div class="venue"><em>Workshop on Insect-Scale Autonomy, IROS 2026</em> · <strong>Spotlight</strong></div>
+<div class="blurb">A swarm starts with coarse utility values and asks for more precision only where it changes the task assignment. Four-bit utilities keep over 98.8% of full-precision welfare.</div>
+<div class="linkrow"><a href="{{ '/assets/files/how-many-bits-does-a-swarm-need-paper.pdf' | relative_url }}">paper</a><span class="sep" aria-hidden="true">/</span><a href="{{ '/assets/files/how-many-bits-does-a-swarm-need-spotlight-slides.pptx' | relative_url }}">slides</a><span class="sep" aria-hidden="true">/</span><a href="{{ '/post/how-many-bits-does-a-swarm-need/' | relative_url }}">blog post</a></div>
+</div>
+</article>
+
+<article class="pub highlight">
+<div class="year">2026</div>
+<div class="pub-body">
+<a class="pub-title" href="https://doi.org/10.1109/ACCESS.2026.3695779">A Two-Stage Reactive Auction Framework for the Multi-Depot Rural Postman Problem with Dynamic Vehicle Failures</a>
+<div><span class="me">Eashwar Sathyamurthy</span>, Jeffrey W. Herrmann, Shapour Azarm</div>
+<div class="venue"><em>IEEE Access</em>, 2026</div>
+<div class="blurb">Centralized and peer-to-peer auctions that reassign tasks when a vehicle fails in the middle of a mission.</div>
+<div class="linkrow"><a href="https://doi.org/10.1109/ACCESS.2026.3695779">IEEE Xplore</a><span class="sep" aria-hidden="true">/</span><a href="https://arxiv.org/abs/2411.04073">arXiv</a></div>
+</div>
+</article>
+
+<article class="pub">
+<div class="year">2026</div>
+<div class="pub-body">
+<div class="pub-title">Resilient and Predictive Multi-Depot Arc Routing for Rechargeable and Capacity-Constrained Vehicles With Uncertain Failures</div>
+<div><span class="me">Eashwar Sathyamurthy</span></div>
+<div class="venue"><em>PhD dissertation, University of Maryland, College Park</em>, 2026</div>
+</div>
+</article>
+
+<article class="pub">
+<div class="year">2024</div>
+<div class="pub-body">
+<a class="pub-title" href="https://ieeexplore.ieee.org/abstract/document/10556519">Hybrid Metaheuristic Approaches for the Multi-Depot Rural Postman Problem With Rechargeable and Reusable Vehicles</a>
+<div><span class="me">Eashwar Sathyamurthy</span>, Jeffrey W. Herrmann, Shapour Azarm</div>
+<div class="venue"><em>IEEE Access</em>, vol. 12, pp. 86523–86540, 2024</div>
+<div class="linkrow"><a href="https://ieeexplore.ieee.org/abstract/document/10556519">IEEE Xplore</a></div>
+</div>
+</article>
+
+<article class="pub">
+<div class="year">2024</div>
+<div class="pub-body">
+<a class="pub-title" href="https://asmedigitalcollection.asme.org/IDETC-CIE/proceedings/IDETC-CIE2024/88438/V009T09A028/1209050">Metareasoning to Adapt Path Planning Decision Making for Different Modalities of Uncertainty</a>
+<div><span class="me">Eashwar Sathyamurthy</span>, J. Richardson, Jeffrey W. Herrmann, A. Raglin</div>
+<div class="venue"><em>ASME IDETC-CIE</em>, 2024</div>
+<div class="linkrow"><a href="https://asmedigitalcollection.asme.org/IDETC-CIE/proceedings/IDETC-CIE2024/88438/V009T09A028/1209050">paper</a></div>
+</div>
+</article>
+
+<article class="pub">
+<div class="year">2024</div>
+<div class="pub-body">
+<a class="pub-title" href="https://asmedigitalcollection.asme.org/IDETC-CIE/proceedings/IDETC-CIE2024/88339/V001T01A017/1208703">Multi-Trip Algorithm for Multi-Depot Rural Postman Problem With Rechargeable Vehicles</a>
+<div><span class="me">Eashwar Sathyamurthy</span>, Shapour Azarm, Jeffrey W. Herrmann</div>
+<div class="venue"><em>ASME IDETC-CIE</em>, 2024</div>
+<div class="linkrow"><a href="https://asmedigitalcollection.asme.org/IDETC-CIE/proceedings/IDETC-CIE2024/88339/V001T01A017/1208703">paper</a><span class="sep" aria-hidden="true">/</span><a href="https://arxiv.org/abs/2303.03481">arXiv</a></div>
+</div>
+</article>
+
+<article class="pub">
+<div class="year">2021</div>
+<div class="pub-body">
+<a class="pub-title" href="https://www.proquest.com/dissertations-theses/multi-flight-algorithms-uav-arc-routing-problem/docview/2633849197/se-2">Multi-Flight Algorithms for Multi-UAV Arc Routing Problem</a>
+<div><span class="me">Eashwar Sathyamurthy</span></div>
+<div class="venue"><em>Master's thesis, University of Maryland</em>, 2021</div>
+</div>
+</article>
+
+</div>
+<p class="note">Reviewer for Computers &amp; Industrial Engineering, IEEE Robotics and Automation Letters, Robotics and Autonomous Systems, and the 2025 Modeling, Estimation and Control Conference.</p>
+</section>
+
+<!-- ========== PROJECTS ==========  Copy one <article> block to add a project. -->
+<section class="section" id="projects">
+<h2>Projects</h2>
+<p class="section-intro">Things I've built outside of papers.</p>
+<div class="cards">
+
+<article class="card">
+<div class="tag">UMD Crossfire · 2024–2026</div>
+<h3>Multi-drone wildfire response</h3>
+<p>A YOLO-based RGB and thermal pipeline whose detections trigger autonomous navigation, plus a layer that turns vision-language model output into new flight plans in QGroundControl. Flown on DJI Matrice 4TD and Alta X drones.</p>
+<div class="linkrow"><a href="https://spectrum.ieee.org/wildfire-drones">IEEE Spectrum feature</a></div>
+</article>
+
+<article class="card">
+<div class="tag">ICRA BARN Challenge · 2025</div>
+<h3>Predictive DWA navigation</h3>
+<p>A motion planner in ROS and Python that forecasts obstacle motion to avoid collisions in dense, cluttered spaces. Tested on 300+ ROS/Gazebo scenarios and placed 9th in the global benchmark.</p>
+<div class="linkrow"><a href="https://github.com/Eashwar-S/the-barn-challenge">code</a></div>
+</article>
+
+<article class="card">
+<div class="tag">Mcity AV Challenge · 2024</div>
+<h3>Model predictive control for autonomous driving</h3>
+<p>A model predictive controller for an autonomous vehicle. Scored 99.39% on traffic rule compliance (top 3) and 93.33% on trajectory completion (2nd highest overall).</p>
+<div class="linkrow"><a href="https://mcity.umich.edu/av-challenge/">challenge page</a></div>
+</article>
+
+<article class="card">
+<div class="tag">Blog series · 2026</div>
+<h3>Agentic Vehicle Routing</h3>
+<p>An attention-based policy trained with REINFORCE to build tours for the Traveling Salesman Problem, benchmarked against Google OR-Tools. Trained on 20 to 50 nodes and tested on 100.</p>
+<div class="linkrow"><a href="https://github.com/Eashwar-S/Routing_agent">code</a><span class="sep" aria-hidden="true">/</span><a href="{{ '/post/agentic-vehicle-routing-part-a/' | relative_url }}">read Part A</a></div>
+</article>
+
+<article class="card">
+<div class="tag">The WebMCP Challenge · 2026</div>
+<h3>AislePilot</h3>
+<p>A warehouse fleet dashboard an AI browser agent can operate. When a robot fails, the agent finds the affected task, proposes a replacement, and reassigns only after a human approves. React and TypeScript.</p>
+<div class="linkrow"><a href="https://devpost.com/software/aislepilot">Devpost</a><span class="sep" aria-hidden="true">/</span><a href="https://github.com/Eashwar-S/AislePilot">code</a></div>
+</article>
+
+<article class="card">
+<div class="tag">Google Maps Platform Awards · 2025</div>
+<h3>IcyRoute</h3>
+<p>A winter-driving safety app that scores road risk in real time and compares routes.</p>
+<div class="linkrow"><a href="https://google-maps-platform-hackathon.onrender.com/">live app</a><span class="sep" aria-hidden="true">/</span><a href="https://devpost.com/software/icy_road_project">Devpost</a></div>
+</article>
+
+<article class="card">
+<div class="tag">Hardware build</div>
+<h3>BDX Droid Mini</h3>
+<p>A small bipedal robot running on an Nvidia Jetson Orin Nano. I 3D-printed, assembled and wired it.</p>
+<div class="linkrow"><a href="https://www.linkedin.com/in/eashwar-sathyamurthy/">build updates</a></div>
+</article>
+
+<article class="card">
+<div class="tag">Kaggle Gemini 3 contest · 2025</div>
+<h3>Overnight inbox copilot</h3>
+<p>Reads overnight Slack and Gmail activity and writes a short morning briefing.</p>
+<div class="linkrow"><a href="https://www.kaggle.com/competitions/gemini-3/writeups/summarizer">Kaggle writeup</a></div>
+</article>
+
+</div>
+</section>
+
+<!-- ========== BACKGROUND ========== -->
+<section class="section" id="background">
+<h2>Background</h2>
+<div class="cols">
+
+<div class="col">
+<h3>Education</h3>
+<ul class="facts">
+<li><strong>PhD, Mechanical Engineering</strong><span>University of Maryland · 2022–2026</span></li>
+<li><strong>MS, Systems Engineering</strong><span>University of Maryland · 2020–2021</span></li>
+<li><strong>MEng, Robotics</strong><span>University of Maryland · 2019–2020</span></li>
+<li><strong>BTech, Electronics and Communications</strong><span>Jawaharlal Nehru Technological University · 2015–2019</span></li>
+</ul>
+</div>
+
+<div class="col">
+<h3>Experience</h3>
+<ul class="facts">
+<li><strong>Multi-modal Perception and System Design Engineer (intern)</strong><span>UMD Crossfire · 2024–2026</span></li>
+<li><strong>Graduate Research Assistant</strong><span>Design Decision Support Lab, University of Maryland · 2021–2026</span></li>
+<li><strong>Graduate Teaching Assistant</strong><span>University of Maryland · 2022–2025</span></li>
+</ul>
+</div>
+
+<div class="col">
+<h3>Awards</h3>
+<ul class="facts">
+<li><strong><a href="https://enme.umd.edu/gradfellowships">Alex Mehr Graduate Fellowship</a></strong><span>2023</span></li>
+<li><strong>Dean Fellowship</strong><span>2022, 2024, 2025, 2026</span></li>
+<li><strong><a href="https://vtol.org/news/press-release-2021-dbvf-winners">Second place, Vertical Flight Society design-build competition</a></strong><span>With team AMAV · 2021</span></li>
+</ul>
+</div>
+
+</div>
+</section>
+
+<!-- ========== WRITING ==========  Filled in automatically from the files in _posts. -->
+<section class="section" id="writing">
+<h2>Writing</h2>
+<ul class="rows loose">
+{% for post in site.posts %}
+<li class="row"><time class="when" datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%b %-d, %Y" }}</time><div class="row-body"><a class="row-title" href="{{ post.url | relative_url }}">{{ post.title }}</a>{% if post.description %}<p>{{ post.description }}</p>{% endif %}</div></li>
+{% endfor %}
+</ul>
+</section>

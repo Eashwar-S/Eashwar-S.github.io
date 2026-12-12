@@ -1,0 +1,757 @@
+---
+title: "Agentic Vehicle Routing - Part A"
+date: 2026-01-11 18:53:50 -0500
+last_modified_at: 2026-08-20 21:59:34 -0400
+minutes_to_read: 16
+description: "My PhD research involves developing algorithms for Vehicle Routing Problems."
+dek: false
+image: /assets/img/posts/agentic-vehicle-routing-part-a/fig-01.png
+categories: ["Professional"]
+---
+<h3 id="viewer-t4hld37561">Motivation</h3>
+
+<p>My PhD research involves developing algorithms for Vehicle Routing Problems. Since these problems are NP-hard, I dedicate most of my time to developing complex heuristics and metaheuristics, as exact mathematical solvers are often impractical for large-scale, real-world operations. Typically, a heuristic is tailored to a single variant of the routing problem. Consequently, changing the constraints even marginally can render the algorithm useless, requiring a completely new approach.</p>
+
+<p>My ultimate ambition is to develop an autonomous agent with the ability to adapt to and solve any type of vehicle routing configuration. However, I am not an expert in Reinforcement Learning or agentic frameworks yet. This blog captures my genuine, real-time journey into these fields. It follows a strict bottom-up, learn-as-we-go structure because I am documenting these concepts in parallel with my own learning process.</p>
+
+<p><strong>High-Level Goal:</strong> The final goal is to develop a truly <strong>Agentic Vehicle Routing system</strong>, an autonomous entity capable of handling diverse routing challenges (from TSP to Arc Routing), generalizing across varying graph sizes, and strategically wielding external tools like industrial solvers or mapping APIs.</p>
+
+<p><strong>Goal for Part A:</strong> However, before an agent can use tools, it needs a brain. In this first installment, our specific objective is to build that neural foundation. In this blog, the aim to implement a <strong>Neural Combinatorial Optimization</strong> model that learns to solve the <strong>Traveling Salesman Problem (TSP)</strong> from scratch using Deep Reinforcement Learning. The focus is to demonstrate that a neural network can derive complex routing heuristics purely through self-play and trial and error, without ever seeing a labeled "correct" solution</p>
+
+<p>Table of contents:</p>
+
+<ol>
+<li><a href="#viewer-sfpbu6367">Data Preparation: Building the Ground Truth</a>
+<ol>
+<li><a href="#viewer-06avo1601">Step 1: Generating Random Instances</a></li>
+<li><a href="#viewer-j2bjw1760">Step 2: Solving for Optimality with OR-Tools</a></li>
+<li><a href="#viewer-zv1me1774">Step 3: Execution and Visualization</a></li>
+</ol></li>
+<li><a href="#viewer-xgkps45183">The Training Ground: Building a Custom Environment</a>
+<ol>
+<li><a href="#viewer-8hxtr46600">Defining the World (The Observation Space)</a></li>
+<li><a href="#viewer-mf4n431216">The Rules of the Game (The Step Function)</a></li>
+<li><a href="#viewer-34n6d64812">The Reward Signal: Why Negative Distance?</a></li>
+</ol></li>
+<li><a href="#viewer-rt4mx18985">The Brain of the LLM: The Attention Model</a>
+<ol>
+<li><a href="#viewer-mtr9s22308">Part 1: The Encoder (Understanding the Map)</a></li>
+<li><a href="#viewer-pemqs22329">Part 2: The Decoder (Making the Moves)</a>
+<ol>
+<li><a href="#viewer-26zsz39787">Step A: Defining the Context (The Query)</a></li>
+<li><a href="#viewer-2is9z22353">Step B: The Pointer Mechanism</a></li>
+<li><a href="#viewer-2r70r130458">Step C: Masking (Enforcing Validity)</a></li>
+</ol></li>
+</ol></li>
+<li><a href="#viewer-mak4c266495">The Training Strategy (REINFORCE with Baseline)</a>
+<ol>
+<li><a href="#viewer-kss1e266511">The Mathematical Motivation</a></li>
+<li><a href="#viewer-rllg1301086">The Crucial Role of the Baseline</a></li>
+<li><a href="#viewer-49bvf305433">The Training Loop (Execution)</a></li>
+<li><a href="#viewer-cmpvv306845">Validation and The "King of the Hill" Update</a></li>
+</ol></li>
+<li><a href="#viewer-232e97604">Results and Analysis</a></li>
+<li><a href="#viewer-hx6n196548">Visualization for fun and sanity check</a></li>
+<li><a href="#viewer-inyy240594">Limitations</a></li>
+<li><a href="#viewer-alrhq116211">Next Steps: Towards True Agentic Routing</a></li>
+</ol>
+
+<h3 id="viewer-sfpbu6367">Data Preparation: Building the Ground Truth</h3>
+
+<p>To train a reinforcement learning agent to solve the Traveling Salesman Problem (TSP), we first need a robust dataset. Since we cannot easily find thousands of real-world city maps with perfectly known optimal tours, we will generate a synthetic dataset. Critically, this dataset is not for training, as our agent learns purely through self-play. Instead, it serves as a <strong>validation benchmark</strong>, allowing us to quantify the 'optimality gap' between the agent's self-taught solutions and established heuristics.</p>
+
+<p>Here is a visual overview of our data generation pipeline:</p>
+
+<figure>
+<img src="/assets/img/posts/agentic-vehicle-routing-part-a/fig-01.png" alt="" width="1024" height="559" loading="lazy">
+</figure>
+
+<p>This process involves three main steps:</p>
+
+<h4 id="viewer-06avo1601"><span style="color: #5999FF">Step 1: Generating Random Instances</span></h4>
+
+<p>First, we define the scope of our training data. In the configuration section of our script, we set NUM_INSTANCES = 500 and fix the problem size to 50 nodes (cities). The generation function creates random X and Y coordinates on a 1000x1000 grid for each city. It then saves this data into a text file using a standard format known as TSPLIB.</p>
+
+<p>Here is the core loop responsible for generating the random coordinates:</p>
+
+{% highlight python %}{% raw %}
+nodes = []
+
+# Generate random coordinates in a 1000x1000 grid
+for i in range(1, num_nodes + 1):
+    x = random.randint(0, 1000)
+    y = random.randint(0, 1000)
+    nodes.append((i, x, y))
+{% endraw %}{% endhighlight %}
+
+<h4 id="viewer-j2bjw1760"><span style="color: #D59900">Step 2: Solving for Optimality with OR-Tools</span></h4>
+
+<p>Once the instances are generated, we need to find the near-optimal tour for each one. This "ground truth" is vital for training our RL agent and measuring its performance later. We use Google <a href="https://developers.google.com/optimization"><strong>OR-Tools</strong></a>, an industrial-grade optimization library. To ensure we get high-quality solutions, we configure the solver to use <strong>Guided Local Search</strong>. This is a powerful metaheuristic that prevents the solver from getting stuck in suboptimal "valleys" by penalizing features of the current solution, forcing it to explore new areas of the search space.</p>
+
+<p>We set a 2-second time limit per instance, which is sufficient for OR-Tools to find near-optimal paths for 50-city graphs.</p>
+
+{% highlight python %}{% raw %}
+def solve_tsp_ortools(nodes, instance_name):
+    """
+    Solves TSP using OR-Tools with Guided Local Search.
+    Saves solution with GAP and STATUS fields.
+    """
+    # 1. Create Distance Matrix
+    node_ids = list(nodes.keys())
+    size = len(node_ids)
+    dist_matrix = {}
+    
+    for from_node in node_ids:
+        dist_matrix[from_node] = {}
+        for to_node in node_ids:
+            if from_node == to_node:
+                dist_matrix[from_node][to_node] = 0
+            else:
+                x1, y1 = nodes[from_node]
+                x2, y2 = nodes[to_node]
+                dist = int(math.sqrt((x1 - x2)**2 + (y1 - y2)**2))
+                dist_matrix[from_node][to_node] = dist
+
+    # 2. Setup Routing Model
+    manager = pywrapcp.RoutingIndexManager(size, 1, 0) 
+    routing = pywrapcp.RoutingModel(manager)
+
+    def distance_callback(from_index, to_index):
+        from_node = manager.IndexToNode(from_index)
+        to_node = manager.IndexToNode(to_index)
+        return dist_matrix[node_ids[from_node]][node_ids[to_node]]
+
+    transit_callback_index = routing.RegisterTransitCallback(distance_callback)
+    routing.SetArcCostEvaluatorOfAllVehicles(transit_callback_index)
+
+    # 3. Search Parameters (Optimized for Quality)
+    search_parameters = pywrapcp.DefaultRoutingSearchParameters()
+    search_parameters.first_solution_strategy = (
+        routing_enums_pb2.FirstSolutionStrategy.PATH_CHEAPEST_ARC)
+    search_parameters.local_search_metaheuristic = (
+        routing_enums_pb2.LocalSearchMetaheuristic.GUIDED_LOCAL_SEARCH)
+    search_parameters.time_limit.seconds = 2 # Increase for better optimality on >100 nodes
+
+    # 4. Solve
+    solution = routing.SolveWithParameters(search_parameters)
+
+    # 5. Process Result
+    if solution:
+        tour = []
+        index = routing.Start(0)
+        while not routing.IsEnd(index):
+            node_idx = manager.IndexToNode(index)
+            tour.append(node_ids[node_idx])
+            index = solution.Value(routing.NextVar(index))
+        
+        # Determine Status/Gap
+        # Note: Routing library doesn't give Proven Gap easily. 
+        # We assume 0.0 gap for our ground truth, but mark status.
+        status_id = routing.status()
+        status_map = {
+            0: "ROUTING_NOT_SOLVED",
+            1: "ROUTING_SUCCESS", # Found a solution (usually hit time limit)
+            2: "ROUTING_FAIL",
+            3: "ROUTING_FAIL_TIMEOUT",
+            4: "ROUTING_INVALID"
+        }
+        status_str = status_map.get(status_id, "UNKNOWN")
+        
+        # Save Solution File
+        sol_filename = os.path.join(SOLUTION_FOLDER, f"{instance_name}_sol.txt")
+        with open(sol_filename, "w") as f:
+            f.write(f"NAME : {instance_name}_sol.txt\n")
+            f.write(f"COMMENT : OR-Tools Guided Local Search\n")
+            f.write(f"TYPE : TOUR\n")
+            f.write(f"DIMENSION : {size}\n")
+            f.write(f"COST : {solution.ObjectiveValue()}\n")
+            f.write(f"STATUS : {status_str}\n")
+            # Since we treat this as Ground Truth for the RL agent:
+            f.write(f"GAP : 0.00% (Reference Solution)\n") 
+            f.write("TOUR_SECTION\n")
+            for node in tour:
+                f.write(f"{node}\n")
+            f.write("-1\n")
+            
+        return tour
+    else:
+        print(f"No solution found for {instance_name}")
+        return None
+{% endraw %}{% endhighlight %}
+
+<h4 id="viewer-zv1me1774"><span style="color: #1D8649">Step 3: Execution and Visualization</span></h4>
+
+<p>The final step in our script orchestrates the entire process. It first generates all 500 instance files. Then, it loops through them, parses the data, feeds it into the OR-Tools solver, and saves the resulting tour into a corresponding solution text file. For sanity check, we also include a visualization step for the first instance to verify that our data and solutions look correct. Below figure provides a sample generated instance on the left and the TSP tour obtained from OR-tools.</p>
+
+<figure>
+<img src="/assets/img/posts/agentic-vehicle-routing-part-a/fig-02.png" alt="TSP instance (left) and optimal tour (right) generated from OR-tools" width="2829" height="1170" loading="lazy">
+<figcaption>TSP instance (left) and optimal tour (right) generated from OR-tools</figcaption>
+</figure>
+
+<h3 id="viewer-xgkps45183">The Training Ground: Building a Custom Environment</h3>
+
+<p>We have successfully generated our "ground truth" data using OR-Tools, giving us a benchmark for performance. Now, we must build the arena where our AI agent will learn to play the game. In Reinforcement Learning (RL), this arena is called the <strong>Environment</strong>. While standard libraries like OpenAI Gymnasium provide environments for games like Pac-Man or CartPole, there is no pre-built environment for the Traveling Salesman Problem that fits our exact needs. We must build one from scratch.</p>
+
+<p>Think of this environment as a simulation. It is responsible for three critical tasks:</p>
+
+<ul>
+<li><strong>Observation:</strong> showing the agent the current state of the map (where the cities are and which ones are already visited).</li>
+<li><strong>Rules:</strong> enforcing the constraints of the TSP (you cannot visit the same city twice).</li>
+<li><strong>Feedback:</strong> telling the agent how well it is doing via a reward signal.</li>
+</ul>
+
+<h6 id="viewer-8hxtr46600">Defining the World (The Observation Space)</h6>
+
+<p>The first challenge is deciding what the agent "sees." In a video game, the agent sees pixels. In our routing problem, the agent sees coordinates.  Our environment, defined in the TSPEnv class, provides the agent with a dictionary containing three distinct pieces of information:</p>
+
+<ul>
+<li><strong>Nodes:</strong> The fixed X, Y coordinates of all cities.</li>
+<li><strong>Visited Mask:</strong> A binary list (0 or 1) tracking which cities have already been visited.</li>
+<li><strong>Current Node:</strong> The index of the city the agent is currently standing at.</li>
+</ul>
+
+<p>This distinction is important. The coordinates of the cities never change during an episode, but the "Visited Mask" and "Current Node" change every time the agent takes a step.</p>
+
+<p>Here is the code snippet defining this structure:</p>
+
+{% highlight python %}{% raw %}
+class TSPEnv(gym.Env):
+    """
+    Custom Gymnasium Environment for the Traveling Salesman Problem.
+    
+    State Space:
+        - nodes: (N, 2) array of coordinates (Static)
+        - visited: (N,) binary array (1 = visited, 0 = unvisited)
+        - current_node: Integer index of current position
+        
+    Action Space:
+        - Discrete(N): Index of the next node to visit.
+    """
+    metadata = {'render_modes': ['human', 'rgb_array'], 'render_fps': 1}
+
+    def __init__(self, num_nodes=20, env_size=1000):
+        super(TSPEnv, self).__init__()
+        
+        self.num_nodes = num_nodes
+        self.env_size = env_size
+        
+        # Actions: Choose any node index
+        self.action_space = spaces.Discrete(num_nodes)
+        
+        # Observation: Dict containing graph info and current state
+        self.observation_space = spaces.Dict({
+            "nodes": spaces.Box(low=0, high=env_size, shape=(num_nodes, 2), dtype=np.float32),
+            "visited": spaces.Box(low=0, high=1, shape=(num_nodes,), dtype=np.int8),
+            "current_node": spaces.Discrete(num_nodes)
+        })
+        
+        # State variables
+        self.nodes = None
+        self.visited = None
+        self.current_node = None
+        self.step_count = 0
+        self.total_distance = 0.0
+        self.tour = []  # To store the sequence of actions
+{% endraw %}{% endhighlight %}
+
+<h6 id="viewer-mf4n431216">The Rules of the Game (The Step Function)</h6>
+
+<p>The core logic of any RL environment lives in the step() function. This function takes an <strong>action</strong> (the agent choosing the next city index) and returns the <strong>new state</strong> and <strong>reward</strong>.</p>
+
+<p>For the Traveling Salesman Problem, we have a strict rule: <strong>a city can only be visited once.</strong></p>
+
+<p>If our agent tries to visit a city it has already been to, we cannot just let it happen. We apply a severe penalty and immediately end the episode. This forces the agent to learn the rules of valid routing very quickly. If the move is valid, we simply calculate the Euclidean distance to the new city.</p>
+
+<p>We use standard Euclidean distance formula:</p>
+
+<div class="math-note">
+<p>\[ d = \sqrt{(x_2 - x_1)^2 + (y_2 - y_1)^2} \]</p>
+</div>
+
+<p>Here is how we implement the logic for handling actions and calculating penalties:</p>
+
+{% highlight python %}{% raw %}
+def step(self, action):
+    # Check if action is valid (not visited yet)
+    if self.visited[action] == 1:
+        # PENALTY: Agent tried to visit an already visited city
+        # We end the episode immediately with a large negative reward
+        reward = -2.0 * self.env_size 
+        terminated = True
+        truncated = False
+        return self._get_obs(), reward, terminated, truncated, {"error": "Invalid Action"}
+
+    # Calculate distance
+    prev_pos = self.nodes[self.current_node]
+    curr_pos = self.nodes[action]
+    dist = np.linalg.norm(prev_pos - curr_pos)
+{% endraw %}{% endhighlight %}
+
+<h4 id="viewer-34n6d64812">The Reward Signal: Why Negative Distance?</h4>
+
+<p>You might notice in the code that the reward is the <strong>negative</strong> distance: reward = -dist.</p>
+
+<p>This is a counter-intuitive but standard trick in Reinforcement Learning.</p>
+
+<ul>
+<li><strong>TSP Goal:</strong> Minimize the total distance traveled.</li>
+<li><strong>RL Agent Goal:</strong> Maximize the total reward collected.</li>
+</ul>
+
+<p>To align these two goals, we flip the sign. By trying to maximize a negative number (e.g., trying to get a score of -10 instead of -100), the agent implicitly learns to find the shortest path. Finally, when the agent visits the last city, the environment automatically adds the distance required to return to the starting city. This ensures the tour is a complete "closed loop," which is a requirement of the Traveling Salesman Problem.</p>
+
+{% highlight python %}{% raw %}
+# Check if Tour is Complete (visited all nodes)
+if self.step_count == self.num_nodes - 1:
+    # Add distance back to start (Node 0) to close the loop
+    start_pos = self.nodes[self.tour[0]]
+    last_pos = self.nodes[self.tour[-1]]
+    return_dist = np.linalg.norm(last_pos - start_pos)
+    
+    self.total_distance += return_dist
+    reward -= return_dist # Add the return cost to the final step reward
+    
+    terminated = True # Episode Done
+{% endraw %}{% endhighlight %}
+
+<p>With this environment ready, we now have a simulation where our agent can practice millions of times per hour. In the next section, we will build the "brain" of the agent using an Attention Model.</p>
+
+<h4 id="viewer-rt4mx18985">The Brain of the LLM: The Attention Model</h4>
+
+<p>We have the data and the environment. Now we need the brain. To solve the Traveling Salesman Problem (TSP), our agent needs a neural network architecture capable of understanding a map of cities and making a sequence of decisions to construct a valid tour.</p>
+
+<p>Standard feed forward networks are insufficient here. Why? Because the input (a list of cities) represents a spatial graph, not a fixed list of features. The order in which we list the cities in the input file should not change the optimal path. Furthermore, the output is a sequence of decisions that depends heavily on the context of where we are and where we have already been.</p>
+
+<p>To handle these unique challenges, we use an <strong>Encoder Decoder</strong> architecture. This approach, made famous in machine translation for translating English to French, is surprisingly perfect for routing. In translation, you process a sentence to understand its meaning (Encode) and then generate the translation word by word (Decode). In routing, we process the graph to understand the layout (Encode) and then generate the tour city by city (Decode).</p>
+
+<p>Before looking at the code, let's look at the high level flow. The model acts as a policy network. It takes the current state of the world and outputs a probability distribution telling us which city to visit next.</p>
+
+<figure>
+<img src="/assets/img/posts/agentic-vehicle-routing-part-a/fig-03.png" alt="" width="1221" height="381" loading="lazy">
+</figure>
+
+<p>As shown above, the model takes three specific inputs:</p>
+
+<ul>
+<li><strong>City Coordinates:</strong> The static map.</li>
+<li><strong>Current City Index:</strong> Where the agent is standing right now.</li>
+<li><strong>Visited Mask:</strong> A checklist of where the agent has already been.</li>
+</ul>
+
+<p><strong>Attention Model: Encoder - Decoder: </strong>This diagram summarizes the entire flow we are going to dive into. You can see the Encoder on the left processing the map (graph) once, and the Decoder on the right using the Query and Mask to produce the final probabilities.</p>
+
+<figure>
+<img src="/assets/img/posts/agentic-vehicle-routing-part-a/fig-04.png" alt="" width="1024" height="559" loading="lazy">
+</figure>
+
+<h4 id="viewer-mtr9s22308">Part 1: The Encoder (Understanding the Map)</h4>
+
+<p>The role of the Encoder is to process the static graph once at the beginning of the episode. It takes the raw 2D coordinates of the cities and transforms them into rich, high dimensional vectors called embeddings. In our code, this is handled by the TSPEncoder class.</p>
+
+{% highlight python %}{% raw %}
+class TSPEncoder(nn.Module):
+    """
+    Encodes the static graph (city coordinates) into node embeddings 
+    using a Multi-Head Attention Transformer.
+    """
+    def __init__(self, input_dim=2, embedding_dim=128, num_layers=3, num_heads=8):
+        super(TSPEncoder, self).__init__()
+        
+        # 1. Initial Linear Projection (2D coords -> 128D vectors)
+        self.init_embed = nn.Linear(input_dim, embedding_dim)
+        
+        # 2. Transformer Encoder Layers
+        # We use PyTorch's built-in TransformerEncoderLayer for speed/stability
+        encoder_layer = nn.TransformerEncoderLayer(
+            d_model=embedding_dim, 
+            nhead=num_heads, 
+            dim_feedforward=512, 
+            batch_first=True,   # Expect inputs as [Batch, Seq_Len, Dim]
+            norm_first=True     # Pre-normalization (better for deep networks)
+        )
+        self.transformer_encoder = nn.TransformerEncoder(encoder_layer, num_layers=num_layers)
+
+    def forward(self, x):
+        """
+        Input: x [Batch, Num_Cities, 2]
+        Output: embeddings [Batch, Num_Cities, Embedding_Dim]
+        """
+        h = self.init_embed(x)
+        h = self.transformer_encoder(h)
+        return h
+{% endraw %}{% endhighlight %}
+
+<p>The process happens in two stages:</p>
+
+<ol>
+<li><strong>Linear Projection:</strong> The raw X and Y coordinates do not carry enough capacity on their own. We first project them into a 128 dimensional vector.</li>
+<li><p><strong>Transformer Layers:</strong> A Transformer uses a mechanism called Self Attention. This allows every city node to look at every other city node simultaneously. By stacking these layers, the model learns a representation for each city that contains information about its neighbors. A city is no longer just an X,Y point. It is now a vector that understands its spatial relationship to the rest of the graph.</p></li>
+</ol>
+
+<h4 id="viewer-pemqs22329">Part 2: The Decoder (Making the Moves)</h4>
+
+<figure>
+<img src="/assets/img/posts/agentic-vehicle-routing-part-a/fig-05.png" alt="" width="1024" height="559" loading="lazy">
+</figure>
+
+<p>The AttentionModel class acts as the decoder in our architecture. Unlike the encoder, which processes the entire graph in parallel, the decoder operates sequentially. Its specific role is to execute a single step of the tour construction process. At each time step <em>t</em>, it must answer a specific question: <strong><em><span style="color: #E62214">Given the global layout of the map and my current position at city i, which unvisited city j should I visit next?</span></em></strong></p>
+
+<p>This decision making process, implemented in the forward function, consists of three distinct mathematical stages: defining the context, calculating attention scores (the "pointer"), and enforcing validity through masking.</p>
+
+<h6 id="viewer-26zsz39787">Step A: Defining the Context (The Query)</h6>
+
+<p>To make an informed decision, the agent requires a comprehensive summary of its current state. We formulate this summary as a <strong>Query Vector</strong>, denoted as <em>q</em>. This query is a fusion of two distinct types of information: global context and local context.</p>
+
+<p><strong>1. Global Context:</strong> First, we need a representation of the map as a whole. We compute this by taking the average of all node embeddings produced by the encoder.</p>
+
+<div class="math-note">
+<p>\[ \bar{h} = \frac{1}{N}\sum_{i=1}^{N} h_i \]</p>
+<ul class="defs">
+<li>\(\bar{h}\): global context vector (mean of all node embeddings)</li>
+<li>\(h_i\): embedding of node \(i\) produced by the encoder</li>
+<li>\(N\): number of nodes (cities) in the instance</li>
+</ul>
+</div>
+
+<p><strong>2. Local Context:</strong> Second, the agent needs to know its immediate surroundings. We extract the embedding corresponding to the specific node the agent is currently occupying.</p>
+
+<div class="math-note">
+<p>\[ h_{\text{current}} = h_{\pi_{t-1}} \]</p>
+<ul class="defs">
+<li>\(h_{\text{current}}\): embedding of the node currently occupied by the agent</li>
+<li>\(\pi_{t-1}\): node selected at time step \(t-1\) (agent’s previous action)</li>
+<li>\(h_{\pi_{t-1}}\): embedding corresponding to node index \(\pi_{t-1}\)</li>
+</ul>
+</div>
+
+<p><strong>3. Forming the Query (q)</strong>: We fuse these two contexts using learnable linear projections. We project both the <em>global context</em> and the <em>local context</em> into the same vector space and sum them together to form the final query vector <em>q</em>.</p>
+
+<div class="math-note">
+<p>\[ q = W_{\text{fixed}}\,\bar{h} + W_{\text{step}}\,h_{\text{current}} \]</p>
+<ul class="defs">
+<li>\(q\): query vector used by the decoder/attention mechanism</li>
+<li>\(\bar{h}\): global context vector (mean of all node embeddings)</li>
+<li>\(h_{\text{current}}\): embedding of the node currently occupied by the agent</li>
+<li>\(W_{\text{fixed}}\): learnable weight matrix projecting the global context</li>
+<li>\(W_{\text{step}}\): learnable weight matrix projecting the local context</li>
+</ul>
+</div>
+
+<h6 id="viewer-2is9z22353">Step B: The Pointer Mechanism</h6>
+
+<p>With the query vector <em>q</em> prepared, the network must now evaluate every city in the graph to determine its suitability as the next destination. This is handled by the <strong>Pointer Mechanism</strong>.</p>
+
+<p>Unlike the standard Scaled Dot-Product Attention often found in Transformers, we use <strong>Additive Attention</strong> (also known as Bahdanau Attention). This mechanism is generally preferred for pointer networks because it allows the model to learn a non-linear relationship between the query and the potential targets.</p>
+
+<p>For every city <em>i</em> in the graph, we calculate a raw compatibility score. This score represents how strongly the pointer "wants" to move to city <em>i</em>. The equation governing this is:</p>
+
+<div class="math-note">
+<p>\[ u_i = v^{\mathsf{T}} \cdot \tanh\!\left(W_{\text{ref}}\,h_i + W_q\,q\right) \]</p>
+<ul class="defs">
+<li>\(h_i\): embedding vector of candidate city \(i\), encoding its spatial and structural features as produced by the encoder.</li>
+<li>\(q\): query vector constructed in Step~A, representing the fused global and local context of the current decision state.</li>
+<li>\(W_{\text{ref}}\): learnable weight matrix that projects candidate city embeddings into the attention space.</li>
+<li>\(W_q\) : learnable weight matrix that projects the query vector into the same attention space.</li>
+<li>\(\tanh(\cdot)\): element-wise non-linear activation that fuses candidate-specific information with the query context while controlling feature magnitude.</li>
+<li>\(v\): learnable parameter vector that maps the combined hidden representation to a scalar compatibility score \(u_i\), evaluating how well candidate city \(i\) aligns with the current query.</li>
+</ul>
+</div>
+
+<p>In the code, this operation is vectorized for efficiency. We calculate the projections for all nodes and the query, sum them, apply the tangent function, and finally compute the dot product with <em>v</em>.</p>
+
+<h6 id="viewer-2r70r130458">Step C: Masking (Enforcing Validity)</h6>
+
+<p>The output of the pointer mechanism is a vector of raw scores <em>u</em>, one for every city. However, the Traveling Salesman Problem imposes a strict constraint: <strong>a tour must visit every city exactly once. </strong>The raw attention scores do not inherently respect this rule. The model might assign a high score to a city it has already visited. To prevent valid loops, we must forcibly intervene using <strong>Masking</strong>.</p>
+
+<figure>
+<img src="/assets/img/posts/agentic-vehicle-routing-part-a/fig-06.png" alt="" width="1024" height="559" loading="lazy">
+</figure>
+
+<p>We utilize a binary <em>visited mask</em> where a value of 1 indicates a city has already been visited. We use this mask to overwrite the raw scores of all visited cities with negative infinity.</p>
+
+<div class="math-note">
+<p>\[ u_i \leftarrow \begin{cases} -\infty &amp; \text{if } \mathrm{visited}_i = 1\\ u_i &amp; \text{if } \mathrm{visited}_i = 0 \end{cases} \]</p>
+<p>We then convert scores into probabilities using Softmax:</p>
+<p>\[ p_i = \frac{e^{u_i}}{\sum_{j} e^{u_j}} \]</p>
+<p>Since \(\lim_{x \to -\infty} e^x = 0\), a visited city gets probability zero:</p>
+<p>\[ p_{\mathrm{visited}} = \frac{e^{-\infty}}{\sum_{j} e^{u_j}} = 0 \]</p>
+<p><strong>Notation</strong></p>
+<ul class="defs">
+<li>\(u_i\): unnormalized score (logit) for selecting city \(i\)</li>
+<li>\(\mathrm{visited}_i \in \{0,1\}\): indicator of whether city \(i\) has already been visited</li>
+<li>\(-\infty\): masking value that forces \(p_i=0\) for invalid (visited) actions after Softmax</li>
+<li>\(p_i\): probability of selecting city \(i\) after Softmax normalization</li>
+<li>\(j\): index over all candidate cities included in the Softmax denominator</li>
+</ul>
+</div>
+
+<p>This simple mathematical trick ensures that the agent can never select an invalid action, allowing it to focus entirely on learning the optimal sequence among the valid remaining cities.</p>
+
+<p>The entire code is given below:</p>
+
+{% highlight python %}{% raw %}
+class AttentionModel(nn.Module):
+    """
+    The Full Policy Network.
+    - Encodes the graph once.
+    - Decodes one step at a time to choose the next city.
+    """
+    def __init__(self, embedding_dim=128, hidden_dim=128, num_layers=3, num_heads=8):
+        super(AttentionModel, self).__init__()
+        
+        self.encoder = TSPEncoder(2, embedding_dim, num_layers, num_heads)
+        
+        # Decoder components
+        # We need to project the "Context" (Graph Embedding + Current Node Embedding)
+        self.project_fixed_context = nn.Linear(embedding_dim, embedding_dim)
+        self.project_step_context = nn.Linear(embedding_dim, embedding_dim)
+        
+        # Attention Mechanism (Single Head for the Pointer)
+        self.v = nn.Parameter(torch.FloatTensor(embedding_dim))
+        self.W_ref = nn.Linear(embedding_dim, embedding_dim, bias=False)
+        self.W_q = nn.Linear(embedding_dim, embedding_dim, bias=False)
+        
+        # Initialize parameters
+        self._init_parameters()
+
+    def _init_parameters(self):
+        # Uniform initialization often helps convergence in RL
+        for param in self.parameters():
+            stdv = 1. / math.sqrt(param.size(-1))
+            param.data.uniform_(-stdv, stdv)
+
+    def forward(self, static_input, current_node_idx, visited_mask):
+        """
+        Calculates the probability distribution for the next step.
+        
+        Args:
+            static_input: [Batch, Num_Cities, 2] - The coordinates
+            current_node_idx: [Batch, 1] - Index of the current city
+            visited_mask: [Batch, Num_Cities] - 1 if visited, 0 if not
+            
+        Returns:
+            probs: [Batch, Num_Cities] - Probability of visiting each city
+            log_probs: [Batch, Num_Cities] - Log probabilities
+        """
+        batch_size, num_cities, _ = static_input.size()
+        
+        # 1. Encode the Graph (Context)
+        # Note: In a real efficient loop, we would cache this and not re-compute every step.
+        # But for simplicity in this week-long project, we re-compute or assume passed embeddings.
+        node_embeddings = self.encoder(static_input) # [Batch, N, Emb]
+        
+        # 2. Define "Context"
+        # Graph Context: Mean of all node embeddings (represents the "map")
+        graph_embedding = node_embeddings.mean(dim=1) # [Batch, Emb]
+        
+        # Current Node Context: Embedding of the node we are currently standing on
+        # Gathers the embedding at the index 'current_node_idx'
+        current_node_embedding = node_embeddings.gather(
+            1, 
+            current_node_idx.unsqueeze(-1).expand(batch_size, 1, node_embeddings.size(-1))
+        ).squeeze(1) # [Batch, Emb]
+        
+        # Combine contexts
+        # Query = W_g * graph_emb + W_c * current_node_emb
+        query = self.project_fixed_context(graph_embedding) + \
+                self.project_step_context(current_node_embedding) # [Batch, Emb]
+        
+        # 3. Calculate Attention (Pointer Mechanism)
+        # Compare Query (Context) with Keys (All Node Embeddings)
+        # Scores = v^T * Tanh(W_ref * Nodes + W_q * Query)
+        
+        # Expand query to match number of cities
+        query_expanded = query.unsqueeze(1).expand_as(node_embeddings) # [Batch, N, Emb]
+        
+        # Attention Score Calculation
+        ref_proj = self.W_ref(node_embeddings)
+        query_proj = self.W_q(query_expanded)
+        
+        scores = torch.sum(self.v * torch.tanh(ref_proj + query_proj), dim=-1) # [Batch, N]
+        
+        # 4. Masking
+        # We must set the score of visited nodes to -Infinity so Softmax makes them 0
+        scores = scores.masked_fill(visited_mask.bool(), float('-inf'))
+        
+        # 5. Probabilities
+        probs = F.softmax(scores, dim=-1)
+        log_probs = F.log_softmax(scores, dim=-1)
+        
+        return probs, log_probs
+{% endraw %}{% endhighlight %}
+
+<h3 id="viewer-mak4c266495">The Training Strategy (REINFORCE with Baseline)</h3>
+
+<p>We now possess all the necessary components for our autonomous routing system. We have the <strong>Data Generator</strong> to create infinite maps, the <strong>Environment</strong> to simulate the rules of travel, and the <strong>Attention Model</strong> to act as the brain. Now we must teach that brain how to optimize tours.</p>
+
+<p>This is where Reinforcement Learning (RL) comes in. Specifically, we use an algorithm called <strong>REINFORCE</strong> (also known as Monte Carlo Policy Gradient). While effective, standard REINFORCE suffers from high variance which makes training unstable. To stabilize this, we augment it with a <strong>Greedy Rollout Baseline</strong>.</p>
+
+<h4 id="viewer-kss1e266511">The Mathematical Motivation</h4>
+
+<p>In a standard supervised learning task, we would have "correct" answers (labels) for every map. However, generating optimal labels for millions of TSP instances is computationally prohibitive. Instead, we let the agent discover solutions on its own.</p>
+
+<p>Our goal is to minimize the expected tour length. The gradient of this objective function is defined as:</p>
+
+<div class="math-note">
+<p>\[ \nabla J(\theta) \approx \frac{1}{B} \sum_{i=1}^{B} \bigl(L(\pi_\theta(s_i)) - b(s_i)\bigr) \nabla \log p_\theta\!\left(\pi_\theta(s_i)\mid s_i\right) \]</p>
+<p>Intuitively, this update increases the probability of tours that are shorter than expected and decreases the probability of tours that are longer than expected.</p>
+<p><strong>Notation</strong></p>
+<ul class="defs">
+<li>\(\theta\): trainable parameters of the policy network</li>
+<li>\(B\): batch size (number of graphs sampled per update)</li>
+<li>\(s_i\): input graph (map) for sample \(i\)</li>
+<li>\(\pi_\theta(s_i)\): tour sequence generated by the policy for graph \(s_i\)</li>
+<li>\(L(\pi_\theta(s_i))\): total length (cost) of the generated tour</li>
+<li>\(b(s_i)\): baseline value estimating the expected tour length for graph \(s_i\)</li>
+<li>\(A_i = L(\pi_\theta(s_i)) - b(s_i)\): <strong>advantage</strong>, measuring how much better or worse the sampled tour is relative to expectation</li>
+<li>\(p_\theta(\pi_\theta(s_i)\mid s_i)\): probability of generating the tour under the current policy</li>
+<li>\(\nabla \log p_\theta(\cdot)\): policy gradient direction that reinforces or suppresses the sampled tour</li>
+</ul>
+</div>
+
+<h6 id="viewer-rllg1301086">The Crucial Role of the Baseline</h6>
+
+<p>Notice the term called the <strong>Advantage</strong>. If our agent generates a tour that is shorter than the baseline, the advantage is negative (which is good in a minimization problem). We then push the gradients to encourage this behavior. If the tour is longer than the baseline, we push the gradients to discourage it.</p>
+
+<p>Without a baseline, the agent only knows that "distance is 20." It does not know if 20 is a good score or a bad score for that specific map. The baseline provides that context, significantly reducing the variance of the training and preventing the agent from wandering aimlessly in the optimization landscape.</p>
+
+<figure>
+<img src="/assets/img/posts/agentic-vehicle-routing-part-a/fig-07.png" alt="" width="1024" height="559" loading="lazy">
+</figure>
+
+<h4 id="viewer-49bvf305433">The Training Loop (Execution)</h4>
+
+<p>With the theory established, we implement the training loop. Unlike standard deep learning where we iterate over a fixed dataset, here we generate data <strong>on the fly</strong>. This prevents overfitting because the agent never sees the exact same graph twice. It must learn the general <em>logic</em> of TSP rather than memorizing maps.</p>
+
+<p><strong>Step 1: The Rollout (Exploration)</strong></p>
+
+<p>For every batch, we feed the random graphs into our Policy Network. Crucially, we run this network in <strong>sampling mode</strong>. When the Attention mechanism outputs probabilities for the next city (e.g., 60% City A, 40% City B), we <em>roll the dice</em> based on these probabilities.</p>
+
+<p>This introduces randomness, allowing the agent to explore different paths. We record the log probabilities of every action taken, as these are required for the backpropagation step.</p>
+
+<p><strong>Step 2: The Baseline Calculation (Reference)</strong></p>
+
+<p>Simultaneously, we feed the <em>same</em> batch of graphs into the <strong>Baseline Network</strong>. This network is a frozen copy of the best model we have found so far. We run this network in <strong>greedy mode</strong>, meaning it always picks the city with the highest probability. This gives us a stable reference point: "What would our best model do on this map?"</p>
+
+<p><strong>Step 3: Optimization</strong></p>
+
+<p>We calculate the loss by multiplying the <strong>Advantage</strong> by the log probabilities. We then perform standard backpropagation. If the agent explored a path that was better than the baseline, the loss function updates the weights to make that path more likely in the future.</p>
+
+<h4 id="viewer-cmpvv306845">Validation and The "King of the Hill" Update</h4>
+
+<p>The training loop improves the Policy Network, but the Baseline Network remains frozen. If the Baseline is too weak, the agent learns easily but plateaus. If the Baseline is too strong, the agent never receives a positive signal. We need a way to evolve the Baseline.</p>
+
+<p>We use a "King of the Hill" update strategy. At the end of every epoch, the Policy Network (the Challenger) faces off against the Baseline Network (the Champion) on a fixed validation set of 500 maps.</p>
+
+<figure>
+<img src="/assets/img/posts/agentic-vehicle-routing-part-a/fig-08.png" alt="" width="1024" height="559" loading="lazy">
+</figure>
+
+<p><strong>The Rules of the Duel:</strong></p>
+
+<ol>
+<li>We run the Policy Network greedily on the validation set and calculate the average tour length.</li>
+<li>We run the Baseline Network greedily on the same set.</li>
+<li>If the Policy Network's average tour is strictly shorter than the Baseline's, it wins.</li>
+</ol>
+
+<p>If the Policy wins, we say it has fundamentally improved. We then copy the weights of the Policy Network into the Baseline Network. The Challenger becomes the new Champion, and the bar for future training is raised.</p>
+
+<p>This ensures that the training curriculum automatically gets harder as the agent gets smarter, creating a continuous cycle of self-improvement.</p>
+
+<h6 id="viewer-232e97604">Results and Analysis</h6>
+
+<p>The performance metrics illustrated above were generated using an NVIDIA GeForce RTX 3080 GPU laptop. It is important to note that reinforcement learning is notoriously sensitive to hyperparameters, and the smooth curves shown here are the result of significant behind the scenes trial and error. Initial runs often failed to converge or got stuck in poor local optima, requiring us to carefully tune the architecture and training schedule to achieve stable learning. The graphs demonstrate a clear progression where the agent evolves from random guessing to a structured routing policy, evidenced by the consistent decrease in both the baseline cost and the optimality gap over the course of 3,000 training steps.</p>
+
+<p>A critical component of this success was the implementation of a learning rate scheduler, which you can see in the decaying curve of the learning rate graph. In optimization, the learning rate determines the size of the step the model takes during gradient descent, following the update rule</p>
+
+<div class="math-note">
+<p>\[ \theta_{t+1} = \theta_t - \eta \nabla J(\theta_t) \]</p>
+</div>
+
+<p>Early in training, we use a larger learning rate to allow the model to make significant changes and explore the loss landscape broadly. As training progresses, we decay this rate to prevent the model from overshooting the optimal solution. This decay forces the agent to take smaller, more precise steps, allowing it to settle into a stable minimum rather than oscillating around it. The impact of this is visible in the validation cost, which drops rapidly at first and then gradually plateaus as the learning rate approaches zero.</p>
+
+<p>We also closely monitored the entropy of the agent's policy to gauge its confidence. Mathematically, the entropy <strong><em>H</em></strong> of a probability distribution <strong><em>pi</em></strong> over actions <strong><em>a</em></strong> is defined as</p>
+
+<div class="math-note">
+<p>\[ H(\pi) = - \sum \pi(a|s) \log \pi(a|s) \]</p>
+</div>
+
+<p>In the context of our routing agent, high entropy indicates that the probability distribution is nearly uniform, meaning the agent is uncertain and is exploring many different cities with roughly equal probability. Low entropy, conversely, means the distribution is peaked, indicating the agent is very confident in its choice of the next city. The graph shows a steady decline in entropy from approximately 140 down to 60. This confirms that our agent successfully transitioned from an exploration phase, where it tried random paths to learn the environment, to an exploitation phase, where it became confident in its learned strategy.</p>
+
+<figure>
+<img src="/assets/img/posts/agentic-vehicle-routing-part-a/fig-09.png" alt="" width="3580" height="805" loading="lazy">
+</figure>
+
+<p>Ultimately, the effectiveness of the training is best summarized by the validation gap percentage. This metric measures how much longer our agent's tours are compared to the highly optimized solutions generated by Google OR-Tools.</p>
+
+<div class="math-note">
+<p>\[ \text{Gap} = \frac{\text{RL Agent Cost} - \text{OR-Tools Cost}}{\text{OR-Tools Cost}} \times 100 \]</p>
+</div>
+
+<p>We started with a significant gap of over 60 percent, implying our agent was initially very inefficient. Over the course of training, this gap narrowed significantly to the 35 to 40 % range with best gap of 32%. While a gap remains, the downward trend proves that the Attention Model is learning the underlying logic of the Traveling Salesman Problem and is progressively approximating the behavior of industrial grade solvers purely through self play and reinforcement.</p>
+
+<figure>
+<img src="/assets/img/posts/agentic-vehicle-routing-part-a/fig-10.png" alt="" width="3575" height="790" loading="lazy">
+</figure>
+
+<h6 id="viewer-hx6n196548">Visualization for fun and sanity check</h6>
+
+<p>To verify our model's logic, we generated a side-by-side animation comparing the RL agent's real-time tour construction against the industrial-grade OR-Tools benchmark on a random 50-node map. This visualization serves as a crucial sanity check, confirming that the neural network has successfully learned to form valid, coherent loops, even if it occasionally deviates from the mathematically perfect path found by the solver.</p>
+
+<figure>
+<video controls preload="metadata" poster="/assets/img/posts/agentic-vehicle-routing-part-a/video-01-poster.jpg" width="1200" height="600" src="/assets/video/posts/agentic-vehicle-routing-part-a/video-01.mp4"></video>
+</figure>
+
+<h4 id="viewer-inyy240594">Limitations</h4>
+
+<p>While this architecture is powerful, this specific implementation has a limitation regarding input size. Because neural networks rely on efficient batch processing on the GPU, they require input tensors to be rectangular (all batches must have the same dimensions). This means if we train the model on graphs with 50 nodes, the input tensor shape is fixed to [BatchSize, 50, 2].</p>
+
+<p>Consequently, a model trained specifically on <strong><em>50 nodes expects exactly 50 nodes during testing</em></strong>. It cannot immediately solve a 20 node or 100 node graph without modifying the code to handle padding (adding dummy nodes to fill the space) or masking differently.</p>
+
+<h3 id="viewer-alrhq116211">Next Steps: Towards True Agentic Routing</h3>
+
+<p>In Part A, we successfully built a neural combinatorial optimization model. We demonstrated that a Deep Learning architecture, specifically an Attention Model trained via Reinforcement Learning, can learn the complex underlying logic of the Traveling Salesman Problem purely through trial and error. <strong><span style="color: #E62214">However, what we have built so far is arguably a highly specialized </span><em><span style="color: #E62214">solver</span></em><span style="color: #E62214">, not yet an autonomous </span><em><span style="color: #E62214">agent</span></em><span style="color: #E62214">.</span></strong></p>
+
+<p>An "agent" in AI implies a level of reasoning, adaptability, and the ability to interact with its environment dynamically beyond just processing a static input tensor. To evolve our current model into a truly agentic system, we must address two major frontiers in Part B of this series.</p>
+
+<figure>
+<img src="/assets/img/posts/agentic-vehicle-routing-part-a/fig-11.png" alt="" width="1024" height="559" loading="lazy">
+</figure>
+
+<h4 id="viewer-tod6h116223">1. Dynamic Graph Generalization</h4>
+
+<p>Our current model is limited to the exact graph size it was trained on (e.g., 50 nodes). To build a universal router, we will implement <strong>dynamic padding and masking</strong>.</p>
+
+<ul>
+<li><strong>The Fix:</strong> We will define a maximum capacity (e.g., N=100) and pad smaller inputs with "ghost nodes."</li>
+<li><strong>The Mechanism:</strong> Sophisticated attention masks in the Transformer will ensure these ghost nodes contribute zero value to the attention scores. This allows a single model weights file to instantly adapt to a graph of 10 cities or 95 cities without retraining.</li>
+</ul>
+
+<h4 id="viewer-di8w9116235">2. Problem Versatility: Beyond TSP (Arc Routing)</h4>
+
+<p>Real-world logistics is rarely just about visiting points (Node Routing/TSP); it often requires traversing specific streets, such as for snow plowing or garbage collection. This is known as <strong>Arc Routing</strong> (or the Chinese Postman Problem).</p>
+
+<ul>
+<li><strong>The Pivot:</strong> We will generalize our agent to handle diverse graph topologies. By altering the input representation from "Coordinate Lists" to "Adjacency Matrices" or "Edge Lists," we can retrain the same attention mechanism to solve Arc Routing problems, where the goal is to cover edges rather than visit nodes.</li>
+</ul>
+
+<h4 id="viewer-8kl4v19264">3. Neuro-Symbolic Tool Use</h4>
+
+<p>Finally, a true agent must know when to ask for help. We will transition from a pure end-to-end solver to a <strong>hierarchical controller</strong> that uses tools.</p>
+
+<ul>
+<li><strong>Hybrid Solving:</strong> The agent will learn to decompose large, complex maps into clusters. It will solve simple clusters itself but "call out" to industrial solvers (like OR-Tools) for highly dense, critical sub-sections.</li>
+<li><strong>Real-World APIs:</strong> Instead of minimizing Euclidean distance, the agent will query mapping APIs (like Google Maps) to optimize for real-time traffic data, bridging the gap between theoretical graphs and muddy reality.</li>
+</ul>
+
+<p><strong>References:</strong></p>
+
+<ol>
+<li>Kool, W., Van Hoof, H., &amp; Welling, M. (2018). Attention, learn to solve routing problems!. <em>arXiv preprint arXiv:1803.08475</em>.</li>
+<li>Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones, L., Gomez, A. N., ... &amp; Polosukhin, I. (2017). Attention is all you need. <em>Advances in neural information processing systems</em>, <em>30</em>.</li>
+<li>Vinyals, O., Fortunato, M., &amp; Jaitly, N. (2015). Pointer networks. <em>Advances in neural information processing systems</em>, <em>28</em>.</li>
+<li>Williams, R. J. (1992). Simple statistical gradient-following algorithms for connectionist reinforcement learning. <em>Machine learning</em>, <em>8</em>(3), 229-256.</li>
+</ol>
+
+<p>Check out the GitHub here: <a href="https://github.com/Eashwar-S/Routing_agent.git">Routing_agent</a></p>

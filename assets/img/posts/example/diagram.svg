@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" role="img" aria-label="Three robots sharing bids for two tasks">
+  <rect width="720" height="300" fill="#f3f6fb"/>
+  <g fill="none" stroke="#9ca3af" stroke-width="2" stroke-dasharray="6 6">
+    <line x1="150" y1="80" x2="560" y2="100"/>
+    <line x1="150" y1="150" x2="560" y2="100"/>
+    <line x1="150" y1="150" x2="560" y2="200"/>
+    <line x1="150" y1="220" x2="560" y2="200"/>
+  </g>
+  <g fill="#1f4fd8">
+    <circle cx="130" cy="80" r="22"/>
+    <circle cx="130" cy="150" r="22"/>
+    <circle cx="130" cy="220" r="22"/>
+  </g>
+  <g fill="#ffffff" stroke="#0f172a" stroke-width="2">
+    <rect x="560" y="76" width="48" height="48" rx="8"/>
+    <rect x="560" y="176" width="48" height="48" rx="8"/>
+  </g>
+  <g font-family="Inter, Arial, sans-serif" font-size="16" fill="#0f172a">
+    <text x="130" y="272" text-anchor="middle">Robots</text>
+    <text x="584" y="272" text-anchor="middle">Tasks</text>
+    <text x="355" y="40" text-anchor="middle" fill="#4b5563">bids</text>
+  </g>
+  <g font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#ffffff" text-anchor="middle">
+    <text x="130" y="85">R1</text>
+    <text x="130" y="155">R2</text>
+    <text x="130" y="225">R3</text>
+  </g>
+  <g font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#0f172a" text-anchor="middle">
+    <text x="584" y="105">T1</text>
+    <text x="584" y="205">T2</text>
+  </g>
+</svg>

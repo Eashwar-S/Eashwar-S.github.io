@@ -1,0 +1,58 @@
+---
+title: "How Many Bits Does a Swarm Need?"
+date: 2026-10-30 16:22:40 -0400
+minutes_to_read: 2
+description: "IROS 2026 workshop spotlight on adaptive-precision swarm task allocation, preserving mission value with fewer utility bits."
+image: /assets/img/posts/how-many-bits-does-a-swarm-need/fig-01.png
+---
+<p>IROS 2026 Workshop on Insect-Scale Autonomy · Spotlight</p>
+
+<p>Adaptive-Precision Task Allocation for Resource-Constrained Robots</p>
+
+<p>Accepted for a spotlight presentation at the <a href="https://insect-autonomy.github.io/">IROS 2026 Workshop on Insect-Scale Autonomy</a>.</p>
+
+<p><a href="/assets/files/how-many-bits-does-a-swarm-need-paper.pdf">Read paper (PDF)</a></p>
+
+<p><a href="/assets/files/how-many-bits-does-a-swarm-need-spotlight-slides.pptx">Download spotlight slides (PPTX)</a></p>
+
+<p><a href="https://insect-autonomy.github.io/">Workshop website</a></p>
+
+<h2 id="viewer-project-node-16">Motivation</h2>
+
+<p>Small robots operate with limited communication bandwidth, energy, and onboard computation. Task allocation often sends a 32-bit utility for every robot and task pair, even when much coarser values would lead to an equally valuable assignment. This project asks how much numerical precision a swarm actually needs to coordinate well.</p>
+
+<h2 id="viewer-project-node-20">Approach</h2>
+
+<p>Margin-Triggered Bit Refinement (MTBR) starts with coarse utility intervals. A coordinator solves the assignment and checks whether its worst-case value still exceeds that of the strongest competing assignment. If the bounds overlap, it requests extra bits only for utilities on which the assignments differ. Each bit narrows the uncertainty until the assignment can be certified or the bit budget is exhausted.</p>
+
+<p><strong>Four-bit utilities retain more than 98.8% of the 32-bit reference welfare with 87.5% less utility payload</strong> across the tested swarm sizes of 5 to 50 robots.</p>
+
+<p>Welfare measures the total utility of the selected robot and task pairs. The exact pairing can change while the mission value remains nearly unchanged. MTBR also achieves lower welfare regret than random refinement and local-gap refinement at matched utility payloads.</p>
+
+<h2 id="viewer-project-node-29">Inside the spotlight slides</h2>
+
+<p>Selected visuals from the spotlight presentation. Download the complete editable 17-slide deck using the link above.</p>
+
+<figure>
+<img src="/assets/img/posts/how-many-bits-does-a-swarm-need/fig-01.png" alt="Spotlight title slide showing a miniature robot swarm and the reduction from 32-bit to four-bit utility messages" width="1672" height="941" loading="lazy">
+</figure>
+
+<p><strong>1 of 3. The question:</strong> How much communicated precision does a swarm need for good task allocation?</p>
+
+<figure>
+<img src="/assets/img/posts/how-many-bits-does-a-swarm-need/fig-02.png" alt="Four-bit utilities retain at least 98.8 percent welfare from 5 to 50 robots, while exact assignment recovery declines" width="1795" height="945" loading="lazy">
+</figure>
+
+<p><strong>2 of 3. Value versus identity:</strong> Four-bit utilities preserve mission value even as reproducing the exact reference assignment becomes harder.</p>
+
+<figure>
+<img src="/assets/img/posts/how-many-bits-does-a-swarm-need/fig-03.png" alt="At N equals 10 and 3.04 bits per utility, MTBR has 0.39 percent welfare regret, local-gap has 1.55 percent, and random refinement has 2.13 percent" width="1457" height="980" loading="lazy">
+</figure>
+
+<p><strong>3 of 3. Where extra bits help:</strong> Targeting global assignment competition reduces welfare regret at matched utility payload.</p>
+
+<h2 id="viewer-project-node-45">What the results mean</h2>
+
+<p>The study evaluates synthetic spatial assignment problems, using 500 instances per swarm size for fixed precision and a separate 300 for adaptive refinement. The payload savings count utility bits. MTBR adds request and reply rounds, so lower payload does not automatically mean lower total network traffic. Hardware measurements and dynamic task allocation remain future work.</p>
+
+<p><a href="/#projects">Back to all projects</a></p>

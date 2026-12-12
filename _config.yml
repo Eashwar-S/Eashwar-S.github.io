@@ -1,0 +1,50 @@
+# Site settings. Change these, commit, and GitHub rebuilds the site.
+
+title: Eashwar Sathyamurthy
+description: >-
+  Robotics researcher working on planning and coordination for robot fleets:
+  multi-agent routing, optimization and autonomous systems.
+
+# The address the site lives at.
+# If you later point www.eashwarsathyamurthy.com at GitHub, change `url` to that.
+url: "https://eashwar-s.github.io"
+baseurl: ""
+
+author:
+  name: Eashwar Sathyamurthy
+
+# Link used by every "CV" link on the site.
+# To update the CV, replace the PDF at this path with a new file of the same name.
+cv_url: "/assets/files/Eashwar_Sathyamurthy_CV.pdf"
+
+# Used for link previews on X.
+twitter:
+  username: Eashwarspeaks
+  card: summary_large_image
+
+# Posts live at /post/<file-name-without-date>/ (same pattern as the old site).
+permalink: /post/:title/
+timezone: America/New_York
+
+markdown: kramdown
+kramdown:
+  input: GFM
+  math_engine: mathjax
+  syntax_highlighter: rouge
+
+plugins:
+  - jekyll-seo-tag
+  - jekyll-feed
+  - jekyll-sitemap
+
+defaults:
+  - scope:
+      path: ""
+      type: posts
+    values:
+      layout: post
+
+exclude:
+  - README.md
+  - Gemfile
+  - Gemfile.lock
