@@ -7,10 +7,9 @@ layout: default
 <div class="hero-text">
 <p class="eyebrow">Autonomous systems · Multi-agent planning · Optimization</p>
 <h1>Eashwar Sathyamurthy</h1>
-<p class="lead">I build planning and coordination systems for fleets of robots. I finished my PhD in Mechanical Engineering at the University of Maryland in 2026, advised by <a href="https://user.eng.umd.edu/~jwh2/jwh2.html">Jeffrey Herrmann</a> and <a href="https://enme.umd.edu/clark/faculty/507/Shapour-Azarm">Shapour Azarm</a>.</p>
+<p>I build planning and coordination systems for fleets of robots. I finished my PhD in Mechanical Engineering at the University of Maryland in 2026, advised by <a href="https://user.eng.umd.edu/~jwh2/jwh2.html">Jeffrey Herrmann</a> and <a href="https://enme.umd.edu/clark/faculty/507/Shapour-Azarm">Shapour Azarm</a>.</p>
 <p>My research is on routing battery-powered drone fleets: plans that respect limited battery, recharging stops and vehicle failures, and that re-plan when something breaks. My dissertation added graph neural network forecasts of icy roads, so drones can re-route in real time.</p>
 <p>From 2024 to 2026 I worked on perception and system design for UMD's Crossfire wildfire-drone team, connecting camera detections and vision-language models to autonomous flight planning.</p>
-<div class="status"><span><strong>Open to roles.</strong> Postdoc or research-focused industry work in autonomous systems, fleet optimization and multi-modal perception.</span></div>
 <div class="linkrow">
 <a href="mailto:eashwar.sathyamurthy@gmail.com">Email</a><span class="sep" aria-hidden="true">/</span>
 <a href="{{ site.cv_url }}">CV</a><span class="sep" aria-hidden="true">/</span>
@@ -121,60 +120,115 @@ layout: default
 <p class="note">Reviewer for Computers &amp; Industrial Engineering, IEEE Robotics and Automation Letters, Robotics and Autonomous Systems, and the 2025 Modeling, Estimation and Control Conference.</p>
 </section>
 
-<!-- ========== PROJECTS ==========  Copy one <article> block to add a project. -->
+<!-- ========== PROJECTS ==========
+     With a picture: copy one <a class="project"> block. Put the image in assets/img/projects/.
+     Without a picture: copy one <div class="project text-only"> block. -->
 <section class="section" id="projects">
 <h2>Projects</h2>
-<p class="section-intro">Things I've built outside of papers.</p>
-<div class="cards">
+<p class="section-intro">Applied research in robot swarms, manipulation recovery, learning-based planning, autonomous driving, and multi-robot coordination.</p>
+<div class="projects">
 
-<article class="card">
-<div class="tag">UMD Crossfire · 2024–2026</div>
+<a class="project" href="{{ '/post/how-many-bits-does-a-swarm-need/' | relative_url }}">
+<img class="project-media" src="{{ '/assets/img/projects/how-many-bits.jpg' | relative_url }}" alt="How Many Bits Does a Swarm Need spotlight presentation" width="720" height="405" loading="lazy">
+<div class="project-body">
+<div class="project-date">2026 · IROS workshop spotlight</div>
+<h3>How Many Bits Does a Swarm Need?</h3>
+<p>Adaptive-precision task allocation for resource-constrained robot swarms. Four-bit utilities preserve more than <strong>98.8% of reference welfare</strong> with <strong>87.5% less utility payload</strong> in the tested simulations. Accepted for a spotlight at the IROS 2026 Workshop on Insect-Scale Autonomy.</p>
+<div class="pills"><span class="pill">Swarm Robotics</span><span class="pill">Task Allocation</span><span class="pill">Adaptive Precision</span></div>
+<div class="project-link">Project details →</div>
+</div>
+</a>
+
+<a class="project" href="{{ '/post/when-looking-changes-the-grasp/' | relative_url }}">
+<img class="project-media" src="{{ '/assets/img/projects/when-looking.jpg' | relative_url }}" alt="Simulated SO-101 robots comparing closed-gripper clearance with opening plus clearance" width="720" height="405" loading="lazy">
+<div class="project-body">
+<div class="project-date">2026 · Robot learning research</div>
+<h3>When Looking Changes the Grasp</h3>
+<p>How can a robot inspect a grasp without disrupting it? Studied recovery interventions around a frozen SmolVLA policy, separating pause/reset, gripper opening, and arm clearance. The simulated SO-101 experiments show why sensing actions must account for their physical effect on manipulation.</p>
+<div class="pills"><span class="pill">SmolVLA</span><span class="pill">Active Perception</span><span class="pill">MuJoCo</span></div>
+<div class="project-link">Project details →</div>
+</div>
+</a>
+
+<a class="project" href="https://github.com/Eashwar-S/Routing_agent">
+<img class="project-media" src="{{ '/assets/img/projects/routing-agent.gif' | relative_url }}" alt="Animated comparison of a learned routing policy and OR-Tools" width="800" height="400" loading="lazy">
+<div class="project-body">
+<div class="project-date">Jan 2026</div>
+<h3>Learning-Based Decision Policies for Sequential Planning</h3>
+<p>Built a pointer-network policy trained with REINFORCE. The learned policy achieved a <strong>32% best gap versus OR-Tools</strong> up to 100 nodes, improved <strong>10% over random policies</strong>, and generalized from training sizes 20–50 to 100 nodes.</p>
+<div class="pills"><span class="pill">PyTorch</span><span class="pill">Reinforcement Learning</span><span class="pill">Optimization</span></div>
+<div class="project-link">View on GitHub ↗</div>
+</div>
+</a>
+
+<a class="project" href="https://github.com/Eashwar-S/the-barn-challenge">
+<img class="project-media" src="{{ '/assets/img/projects/barn-challenge.jpg' | relative_url }}" alt="Jackal robot in the ICRA BARN navigation challenge" width="720" height="277" loading="lazy">
+<div class="project-body">
+<div class="project-date">Feb–Apr 2025</div>
+<h3>ICRA BARN Challenge: Predictive DWA Navigation</h3>
+<p>Implemented a predictive Dynamic Window Approach in ROS/Python across <strong>300+ scenarios</strong>, earning <strong>9th place globally</strong>.</p>
+<div class="pills"><span class="pill">ROS</span><span class="pill">Python</span><span class="pill">Motion Planning</span></div>
+<div class="project-link">View on GitHub ↗</div>
+</div>
+</a>
+
+<a class="project" href="https://github.com/Eashwar-S/Mccity-AV-Challenge">
+<video class="project-media" width="480" height="360" autoplay loop muted playsinline preload="metadata" poster="{{ '/assets/img/projects/mcity.jpg' | relative_url }}" aria-label="Animated Mcity autonomous vehicle challenge demonstration"><source src="{{ '/assets/video/projects/mcity.mp4' | relative_url }}" type="video/mp4"></video>
+<div class="project-body">
+<div class="project-date">May–Aug 2024</div>
+<h3>Mcity Autonomous Vehicle Challenge</h3>
+<p>Developed model-predictive control that achieved <strong>99.39% traffic compliance</strong>, <strong>82.92% comfort</strong>, and <strong>93.33% trajectory completion</strong>.</p>
+<div class="pills"><span class="pill">MPC</span><span class="pill">Autonomous Driving</span><span class="pill">Control</span></div>
+<div class="project-link">View on GitHub ↗</div>
+</div>
+</a>
+
+<a class="project" href="https://github.com/Eashwar-S/Autonomous-Multi-Robot-Disinfection-Mission">
+<video class="project-media" width="480" height="270" autoplay loop muted playsinline preload="metadata" poster="{{ '/assets/img/projects/disinfection.jpg' | relative_url }}" aria-label="Animated autonomous multi-robot disinfection mission"><source src="{{ '/assets/video/projects/disinfection.mp4' | relative_url }}" type="video/mp4"></video>
+<div class="project-body">
+<div class="project-date">Apr–May 2022</div>
+<h3>Autonomous Multi-Robot Disinfection</h3>
+<p>Developed decentralized controllers for a team of six robots performing waypoint navigation, room disinfection, and refueling while maintaining connectivity and collision-free operation. MATLAB simulations completed the full mission with a <strong>0% collision rate</strong>, and the Robotarium experiment completed three of four sub-missions.</p>
+<div class="pills"><span class="pill">MATLAB</span><span class="pill">Robotarium</span><span class="pill">Decentralized Control</span></div>
+<div class="project-link">View on GitHub ↗</div>
+</div>
+</a>
+
+<div class="project text-only">
+<div class="project-body">
+<div class="project-date">UMD Crossfire · 2024–2026</div>
 <h3>Multi-drone wildfire response</h3>
 <p>A YOLO-based RGB and thermal pipeline whose detections trigger autonomous navigation, plus a layer that turns vision-language model output into new flight plans in QGroundControl. Flown on DJI Matrice 4TD and Alta X drones.</p>
 <div class="linkrow"><a href="https://spectrum.ieee.org/wildfire-drones">IEEE Spectrum feature</a></div>
-</article>
+</div>
+</div>
 
-<article class="card">
-<div class="tag">ICRA BARN Challenge · 2025</div>
-<h3>Predictive DWA navigation</h3>
-<p>A motion planner in ROS and Python that forecasts obstacle motion to avoid collisions in dense, cluttered spaces. Tested on 300+ ROS/Gazebo scenarios and placed 9th in the global benchmark.</p>
-<div class="linkrow"><a href="https://github.com/Eashwar-S/the-barn-challenge">code</a></div>
-</article>
-
-<article class="card">
-<div class="tag">Mcity AV Challenge · 2024</div>
-<h3>Model predictive control for autonomous driving</h3>
-<p>A model predictive controller for an autonomous vehicle. Scored 99.39% on traffic rule compliance (top 3) and 93.33% on trajectory completion (2nd highest overall).</p>
-<div class="linkrow"><a href="https://mcity.umich.edu/av-challenge/">challenge page</a></div>
-</article>
-
-<article class="card">
-<div class="tag">Blog series · 2026</div>
-<h3>Agentic Vehicle Routing</h3>
-<p>An attention-based policy trained with REINFORCE to build tours for the Traveling Salesman Problem, benchmarked against Google OR-Tools. Trained on 20 to 50 nodes and tested on 100.</p>
-<div class="linkrow"><a href="https://github.com/Eashwar-S/Routing_agent">code</a><span class="sep" aria-hidden="true">/</span><a href="{{ '/post/agentic-vehicle-routing-part-a/' | relative_url }}">read Part A</a></div>
-</article>
-
-<article class="card">
-<div class="tag">The WebMCP Challenge · 2026</div>
+<div class="project text-only">
+<div class="project-body">
+<div class="project-date">The WebMCP Challenge · 2026</div>
 <h3>AislePilot</h3>
 <p>A warehouse fleet dashboard an AI browser agent can operate. When a robot fails, the agent finds the affected task, proposes a replacement, and reassigns only after a human approves. React and TypeScript.</p>
 <div class="linkrow"><a href="https://devpost.com/software/aislepilot">Devpost</a><span class="sep" aria-hidden="true">/</span><a href="https://github.com/Eashwar-S/AislePilot">code</a></div>
-</article>
+</div>
+</div>
 
-<article class="card">
-<div class="tag">Google Maps Platform Awards · 2025</div>
+<div class="project text-only">
+<div class="project-body">
+<div class="project-date">Google Maps Platform Awards · 2025</div>
 <h3>IcyRoute</h3>
 <p>A winter-driving safety app that scores road risk in real time and compares routes.</p>
 <div class="linkrow"><a href="https://devpost.com/software/icy_road_project">Devpost</a></div>
-</article>
+</div>
+</div>
 
-<article class="card">
-<div class="tag">Kaggle Gemini 3 contest · 2025</div>
+<div class="project text-only">
+<div class="project-body">
+<div class="project-date">Kaggle Gemini 3 contest · 2025</div>
 <h3>Overnight inbox copilot</h3>
 <p>Reads overnight Slack and Gmail activity and writes a short morning briefing.</p>
 <div class="linkrow"><a href="https://www.kaggle.com/competitions/gemini-3/writeups/summarizer">Kaggle writeup</a></div>
-</article>
+</div>
+</div>
 
 </div>
 </section>

@@ -39,3 +39,12 @@ document.addEventListener('click', function (event) {
     fallback();
   }
 });
+
+// Looping project clips: do not auto-play for people who ask for reduced motion.
+if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  document.querySelectorAll('video[autoplay]').forEach(function (video) {
+    video.removeAttribute('autoplay');
+    video.pause();
+    video.controls = true;
+  });
+}
