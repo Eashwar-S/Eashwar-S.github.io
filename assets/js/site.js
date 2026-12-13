@@ -48,3 +48,13 @@ if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').m
     video.controls = true;
   });
 }
+
+// Up and down buttons for a scrolling box: data-scroll="#id" data-dir="1" (down) or "-1" (up).
+document.addEventListener('click', function (event) {
+  var button = event.target.closest('[data-scroll]');
+  if (!button) return;
+  var box = document.querySelector(button.getAttribute('data-scroll'));
+  if (!box) return;
+  var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  box.scrollBy({ top: Number(button.getAttribute('data-dir')) * box.clientHeight * 0.8, behavior: calm ? 'auto' : 'smooth' });
+});

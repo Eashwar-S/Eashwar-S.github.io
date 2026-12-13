@@ -7,7 +7,7 @@ layout: default
 <div class="hero-text">
 <p class="eyebrow">Autonomous systems · Multi-agent planning · Optimization</p>
 <h1>Eashwar Sathyamurthy</h1>
-<p>I build planning and coordination systems for fleets of robots. I finished my PhD in Mechanical Engineering at the University of Maryland in 2026, advised by <a href="https://user.eng.umd.edu/~jwh2/jwh2.html">Jeffrey Herrmann</a> and <a href="https://enme.umd.edu/clark/faculty/507/Shapour-Azarm">Shapour Azarm</a>.</p>
+<p>I build planning and coordination systems for fleets of robots, and I'm interested in swarm intelligence and world models. I finished my PhD in Mechanical Engineering at the University of Maryland in 2026, advised by <a href="https://user.eng.umd.edu/~jwh2/jwh2.html">Jeffrey Herrmann</a> and <a href="https://enme.umd.edu/clark/faculty/507/Shapour-Azarm">Shapour Azarm</a>.</p>
 <p>My research is on routing battery-powered drone fleets: plans that respect limited battery, recharging stops and vehicle failures, and that re-plan when something breaks. My dissertation added graph neural network forecasts of icy roads, so drones can re-route in real time.</p>
 <p>From 2024 to 2026 I worked on perception and system design for UMD's Crossfire wildfire-drone team, connecting camera detections and vision-language models to autonomous flight planning.</p>
 <div class="linkrow">
@@ -21,22 +21,32 @@ layout: default
 </div>
 </div>
 <div class="photo">
-<!-- To add your photo: save it as assets/img/profile.jpg, delete the placeholder line, and remove the comment marks around the img line. -->
-<div class="placeholder" aria-hidden="true">ES</div>
-<!-- <img src="{{ '/assets/img/profile.jpg' | relative_url }}" alt="Eashwar Sathyamurthy"> -->
+<!-- To change the photo, replace assets/img/profile.jpg with a new picture of the same name. -->
+<img src="{{ '/assets/img/profile.jpg' | relative_url }}" alt="Eashwar Sathyamurthy" width="474" height="668">
 </div>
 </section>
 
-<!-- ========== NEWS ==========  Newest first. Copy one <li> block to add an item. -->
+<!-- ========== NEWS ==========  Newest first. Copy one <li> block to add an item. The box scrolls when the list is long. -->
 <section class="section" id="news">
+<div class="section-head">
 <h2>News</h2>
+<div class="scroll-buttons">
+<button type="button" class="icon-btn" data-scroll="#news-list" data-dir="-1" aria-label="Scroll news up">&uarr;</button>
+<button type="button" class="icon-btn" data-scroll="#news-list" data-dir="1" aria-label="Scroll news down">&darr;</button>
+</div>
+</div>
+<div class="news-scroll" id="news-list" tabindex="0" role="region" aria-label="News">
 <ul class="rows">
-<li class="row"><div class="when">Oct 2026</div><div class="row-body">Spotlight talk at the IROS 2026 Workshop on Insect-Scale Autonomy in Pittsburgh: <a href="{{ '/post/how-many-bits-does-a-swarm-need/' | relative_url }}">How Many Bits Does a Swarm Need?</a></div></li>
+<li class="row"><div class="when">Oct 2026</div><div class="row-body"><a href="{{ '/post/when-looking-changes-the-grasp/' | relative_url }}">When Looking Changes the Grasp</a>: new research write-up on recovery interventions around a frozen SmolVLA policy, with a comparison video and manuscript.</div></li>
+<li class="row"><div class="when">Sep 2026</div><div class="row-body">Accepted for a spotlight presentation on <em>How Many Bits Does a Swarm Need?</em> at the <a href="https://insect-autonomy.github.io/">IROS 2026 Workshop on Insect-scale Autonomy</a>. <a href="{{ '/assets/files/how-many-bits-does-a-swarm-need-paper.pdf' | relative_url }}">Read/download paper (PDF)</a> · <a href="{{ '/post/how-many-bits-does-a-swarm-need/' | relative_url }}">Project details and slides</a></div></li>
 <li class="row"><div class="when">Sep 2026</div><div class="row-body">Built <a href="https://devpost.com/software/aislepilot">AislePilot</a>, a warehouse fleet dashboard an AI agent can operate, for The WebMCP Challenge.</div></li>
-<li class="row"><div class="when">May 2026</div><div class="row-body">Finished my PhD in Mechanical Engineering at the University of Maryland.</div></li>
-<li class="row"><div class="when">Jan 2026</div><div class="row-body">UMD Crossfire's multi-drone wildfire detection and response system was <a href="https://spectrum.ieee.org/wildfire-drones">featured in IEEE Spectrum</a>.</div></li>
+<li class="row"><div class="when">May 2026</div><div class="row-body"><a href="#research">Completed PhD dissertation on resilient and predictive multi-depot arc routing.</a></div></li>
+<li class="row"><div class="when">May 2026</div><div class="row-body"><a href="https://doi.org/10.1109/ACCESS.2026.3695779">Reactive auction framework published in <em>IEEE Access</em>.</a></div></li>
+<li class="row"><div class="when">Jan 2026</div><div class="row-body"><a href="https://spectrum.ieee.org/wildfire-drones">Advanced multi-robot planning and task allocation for UMD Crossfire.</a></div></li>
 <li class="row"><div class="when">Dec 2025</div><div class="row-body">Built an <a href="https://www.kaggle.com/competitions/gemini-3/writeups/summarizer">overnight inbox copilot</a> for the Gemini 3 Pro contest on Kaggle.</div></li>
+<li class="row"><div class="when">Jun 2024</div><div class="row-body"><a href="https://doi.org/10.1109/ACCESS.2024.3414331">Hybrid metaheuristic routing framework published in <em>IEEE Access</em>.</a></div></li>
 </ul>
+</div>
 </section>
 
 <!-- ========== RESEARCH ==========  Newest first. Copy one <article> block to add a paper.
